@@ -27,10 +27,12 @@ describe("runChecks", () => {
     const { results } = runChecks(sample);
     // Typed out from the table in docs/plan.md.
     expect(results.map(({ id }) => id)).toEqual([
+      "matches_request",
       "slab_assembly",
       "sag",
       "overhang_sag",
       "wood_bending",
+      "rod_fit",
       "front_droop",
       "rod_tip_bending",
       "mount_load",
@@ -54,11 +56,33 @@ describe("runChecks", () => {
     expect(results.at(-1)).toMatchObject({ id: "budget", status: "cannot_verify" });
   });
 
+  it("fails a sound 32 in shelf when 48 in was asked for", () => {
+    // Rods at 8 and 24 are on two of the studs, and every structural check passes:
+    //   weight 32 x 11.25 x 1.5 / 1728 x 29.35296 = 9.1728 lb, R = (160 + 9.1728) / 2 = 84.6 of 100 lb
+    const base = workedExample(0.75);
+    const design = Design.parse({
+      ...base.design,
+      slab: { ...base.design.slab, lengthIn: 32 },
+      parts: base.design.parts.map((part) => ({ ...part, lengthIn: 32 })),
+      mountingPoints: base.design.mountingPoints.slice(0, 2),
+    });
+    const { verdict, results } = runChecks({ ...base, design });
+    expect(verdict).toEqual({ status: "fail", failed: ["matches_request"], unverified: [] });
+    expect(results[0]).toMatchObject({
+      actual: 1,
+      limit: 0,
+      suggestion: expect.stringContaining("32 in long, not 48 in"),
+    });
+    // The same shelf passes for someone who asked for it.
+    const brief = { ...base.brief, lengthIn: 32, studPositionsIn: [8, 24] };
+    expect(runChecks({ ...base, design, brief }).verdict.status).toBe("pass");
+  });
+
   it("can't verify the sample, whose hardware has no data", () => {
     expect(runChecks(sample).verdict).toEqual({
       status: "cannot_verify",
       failed: [],
-      unverified: ["front_droop", "rod_tip_bending", "mount_load", "mount_moment"],
+      unverified: ["rod_fit", "front_droop", "rod_tip_bending", "mount_load", "mount_moment"],
     });
   });
 
@@ -108,6 +132,7 @@ describe("makeBuildPlan", () => {
     expect(text).toContain("Crosscut at 48 in. This frees slab, 48 in long.");
     expect(text).toContain("rod-1 at 8 in, rod-2 at 24 in, rod-3 at 40 in");
     expect(text).toContain("Keep the load to 160 lb");
+    expect(text).toContain("6 in into the shelf, measured from its back edge and not counting any part inside the wall");
   });
 
   it("covers a glue-up: two boards, one rip each, glue, then drilling", () => {

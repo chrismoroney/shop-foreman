@@ -22,31 +22,39 @@ chat -> ProjectBrief -> model proposes a design -> Zod -> checks -> verdict. Str
 
 ## Checks
 
-Units are inches and pounds. Symbols: L slab length, b slab depth front to back, t thickness, S span between neighboring rods, a overhang past an end rod, N number of rods, E wood modulus of elasticity, R load on one rod, D rod diameter, r rod length.
+Units are inches and pounds. Symbols: L slab length, b slab depth front to back, t thickness, S span between neighboring rods, a overhang past an end rod, N number of rods, E wood modulus of elasticity, R load on one rod, D rod diameter, r rod length inside the shelf, measured from the shelf's back edge and not counting any part inside the wall, M0 and M1 support moments at the end rod and the next one (negative when hogging).
 
 Self-weight: volume (ft3) x specific gravity x 62.4 lb/ft3 x 1.12, for wood at 12% moisture, where the table's specific gravity is oven-dry weight over volume at 12%. Line load w = (user load + self-weight) / L, in lb/in. I = b t^3 / 12. Statics checks need at least 2 rods, otherwise they return `cannot_verify`.
 
 | Check | Actual | Limit |
 |---|---|---|
+| matches_request | number of ways the design differs from the brief: slab length, slab depth (each within 0.01 in), and the hardware of every rod, counted rod by rod | 0 |
 | slab_assembly | largest mismatch between the parts and the slab: one slab, or edge-glued strips of equal length and thickness whose widths add up to b. Grain must run along the length, because the formulas assume it. A glue-up needs clamps in the user's tools | 0.01 in |
 | sag | 5 w S^4 / (384 E I), worst span, each treated as simply supported (conservative) | 0.02 in per ft of S |
-| overhang_sag | w a^3 (4S + 3a) / (24 E I), worst end, S is the neighboring span | 0.02 in per ft of 2a |
+| overhang_sag | the larger of \|w a^4 / (8 E I) + a (-M0 S / 3 - M1 S / 6 - w S^3 / 24) / (E I)\| and w a^3 (4S + 3a) / (24 E I), for the end that uses most of its limit. S is the neighboring span | 0.02 in per ft of 2a |
 | wood_bending | 6 M / (b t^2), M is the largest of w S^2 / 8, w a^2 / 2 and the continuous-beam support moments | modulus of rupture / 4 |
+| rod_fit | D | t / 2 |
 | front_droop | R b^3 / (8 Es Is) on one steel rod, Is = pi D^4 / 64. Uses the worst R and ignores the wood's help | b / 180 |
 | rod_tip_bending | 6 m / t^2, cross-grain, for wood past the rod tip: c = b - r, m = (w / b) c^2 / 2 per inch of length | tension perpendicular to grain / 4 |
 | mount_load | worst R: the larger of the continuous-beam reaction (three-moment equation) and the tributary share | rating per rod |
-| mount_moment | M = R b / 2 for the worst R | rated moment per rod, or rating per rod x rated depth / 2 |
+| mount_moment | M = R b / 2 for the worst R | rated moment per rod or, only if no rated moment is given, rating per rod x rated depth / 2 |
 | stud_alignment | worst distance from a rod to the nearest stud center | 0.25 in |
 | stock_fit | number of parts that can't be cut from standard boards, using actual sizes and saw kerf | 0 |
 | budget | total price of boards and hardware | the user's budget |
 
-Rating per rod: `per_rod` as stated, `per_bracket` / rodsPerBracket, `per_pair` / (2 x rodsPerBracket), sharing equally (a stated assumption). Any missing value needed by a check gives `cannot_verify`, and the result names it.
+Rating per rod: `per_rod` as stated, `per_bracket` / rodsPerBracket, `per_pair` / (2 x rodsPerBracket), sharing equally (a stated assumption). A rated moment has its own basis and is converted the same way. If that basis is unknown, or the rods per bracket it needs are missing, mount_moment returns `cannot_verify` and doesn't fall back to the load rating. Any missing value needed by a check gives `cannot_verify`, and the result names it.
+
+The first overhang_sag formula is the real movement of the shelf end, downward positive, with the load over the whole shelf. The second counts the load on the overhang alone. It is kept as a minimum, for a shelf loaded mostly at an end.
+
+matches_request returns `cannot_verify` if the brief's hardware is unknown, unless the length or depth already differs, which fails.
+
+Upward force: if the beam solution pushes any rod upward, beyond rounding error, mount_load and mount_moment return `cannot_verify` and name the rods, because a load rating may not cover upward force. More even rod spacing avoids it. A check that already fails on size stays a fail.
 
 Ratings are never extrapolated. If the shelf is deeper than the rated depth, or the rated depth is unknown, both mount checks return `cannot_verify`, except that mount_moment may use a rated moment when there is one. This matters: one manufacturer rates the same bracket style at 600 lb for 12 in shelves and only 100 lb for 16 in.
 
 The sag limit applies to the initial sag. Also show a long-term estimate of 2x, which is informational and not a check.
 
-The /4 safety factors, b/180, 0.25 in and 0.01 in are project judgment calls, not published limits. Label them that way.
+The /4 safety factors, b/180, t/2, 0.25 in and 0.01 in are project judgment calls, not published limits. Label them that way.
 
 ## Assumptions to show in the UI
 
@@ -62,12 +70,13 @@ Yellow-poplar slab 48 x 11.25 x 1.5, load 160 lb, rods at 8, 24 and 40 in:
 
 - self-weight 13.759 lb, w = 3.6200 lb/in, I = 3.1641 in^4
 - sag: 0.000618 in, limit 0.0267
-- overhang_sag: 0.001359 in, limit 0.0267
+- overhang_sag: 0.001359 in, limit 0.0267. The whole beam gives 0.000618 in, so the overhang's own load governs
 - wood_bending: M = 115.84 lb-in, 27.46 psi, limit 2525
 - continuous-beam reactions: 61.54, 50.68, 61.54 lb. Tributary share: 57.92 lb each. Worst R = 61.54
+- rod_fit, limit 0.75 in: a 1/2 in rod and a 3/4 in rod both pass, the second exactly at the limit
 - front_droop, limit 0.0625 in: 0.1231 in with a 1/2 in rod (fail), 0.0243 in with a 3/4 in rod (pass)
 - mount_moment: 346.16 lb-in
-- rod_tip_bending with a 6 in rod: 11.83 psi, limit 135
+- rod_tip_bending with 6 in of rod inside the shelf: 11.83 psi, limit 135
 
 ## Sourced values
 
@@ -102,7 +111,7 @@ Yellow-poplar slab 48 x 11.25 x 1.5, load 160 lb, rods at 8, 24 and 40 in:
 ## Milestones
 
 1. Scaffold, CI, schemas (done)
-2. Checks and cut-list logic
+2. Checks and cut-list logic (done)
 3. Agent loop, mocked in tests, then the real API
 4. UI: chat, 3D preview, check results, revision diff, approval
 5. Evals, README, polish

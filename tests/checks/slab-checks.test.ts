@@ -3,6 +3,8 @@ import { structuralConstants, woodMaterials } from "@/data";
 import { checkOverhangSag, checkSag, checkWoodBending, type SlabCheckInput } from "@/domain/checks";
 import { sampleDesign } from "@/domain/sample";
 import { CheckResult, Design, type WoodMaterial } from "@/domain/schema";
+import { solveEndMovements } from "../support/beam-solver";
+import { seededRandom } from "../support/seeded-random";
 
 const checks = [
   ["sag", checkSag],
@@ -123,6 +125,107 @@ describe("checkOverhangSag", () => {
     expect(result.status).toBe("pass");
     expect(result.actual).toBeCloseTo(0.0013594, 7);
     expect(result.limit).toBeCloseTo(0.0266667, 7);
+    // That is the overhang's own load. The whole beam, with M0 = -32 w and M1 = -16 w:
+    //   w 8^4 / 8 = 512 w
+    //   8 x (32 x 16 / 3 + 16 x 16 / 6 - 16^3 / 24) w = 8 x 42.6667 w = 341.333 w
+    //   853.333 x 3.61998 / (1.58e6 x 3.1640625) = 3,089.05 / 4,999,218.75 = 0.00061791 in
+    expect(inputValue(result, "End movement from the whole beam")).toBeCloseTo(0.00061791, 8);
+  });
+
+  it("uses the whole beam where the overhang's own load gives too little", () => {
+    // The same slab on rods at 16 and 32. a = S = 16, M0 = M1 = -w 16^2 / 2 = -128 w
+    //   w 16^4 / 8 = 8192 w
+    //   16 x (128 x 16 / 3 + 128 x 16 / 6 - 16^3 / 24) w = 16 x 853.333 w = 13,653.33 w
+    //   21,845.33 x 3.61998 / 4,999,218.75 = 0.0158184 in
+    // The overhang's own load: 16^3 x (64 + 48) / 24 = 19,114.67 w, or 0.0138411 in
+    // Limit 0.02 x 32 / 12 = 0.0533333 in
+    const input = shelf({
+      size: [48, 11.25, 1.5],
+      rods: [16, 32],
+      loadLb: 160,
+      materialIds: ["yellow-poplar"],
+    });
+    const result = measured(checkOverhangSag(input));
+    expect(result.status).toBe("pass");
+    expect(result.actual).toBeCloseTo(0.0158184, 7);
+    expect(result.limit).toBeCloseTo(0.0533333, 7);
+    expect(inputValue(result, "End sag from the overhang's load alone")).toBeCloseTo(0.0138411, 7);
+  });
+
+  it("fails an end that a long span levers up, and blames the span", () => {
+    // 96 x 12 x 1 pine on rods at 2 and 94: a = 2, S = 92, M0 = M1 = -2 w, w = 1.2115333
+    //   w 2^4 / 8 = 2 w
+    //   2 x (2 x 92 / 3 + 2 x 92 / 6 - 92^3 / 24) w = 2 x (92 - 32,445.33) w = -64,706.67 w
+    //   -64,704.67 x 1.2115333 / 1.24e6 = -0.0632195 in, so it rises
+    // The overhang's own load gives only 8 x (368 + 6) / 24 x w / 1.24e6 = 0.0001218 in
+    // Limit 0.02 x 4 / 12 = 0.0066667 in
+    const result = measured(checkOverhangSag(thin([2, 94], 100)));
+    expect(result).toMatchObject({
+      status: "fail",
+      suggestion: expect.stringContaining("92 in span"),
+    });
+    expect(result.actual).toBeCloseTo(0.0632195, 6);
+    expect(result.limit).toBeCloseTo(0.0066667, 7);
+    expect(inputValue(result, "End movement from the whole beam")).toBeCloseTo(-0.0632195, 6);
+  });
+
+  it("matches a separate beam solver on random layouts", () => {
+    const random = seededRandom(2);
+    const between = (low: number, high: number) => low + random() * (high - low);
+    const governed = { wholeBeam: 0, overhangOnly: 0, rising: 0 };
+    for (let n = 0; n < 400; n++) {
+      const lengthIn = between(24, 96);
+      const count = 2 + Math.floor(random() * 4);
+      // One rod in each equal slice of the shelf, and at least 1 in between neighbors.
+      const slice = lengthIn / count;
+      const rods = Array.from({ length: count }, (_, i) => between(i * slice, (i + 1) * slice - 1));
+      const result = checkOverhangSag(
+        shelf({ size: [lengthIn, between(5, 16), between(0.75, 2)], rods, loadLb: between(10, 300) }),
+      );
+      const { actual, limit } = measured(result);
+      const w = inputValue(result, "Line load")!;
+      const stiffness = 1.24e6 * inputValue(result, "Moment of inertia")!;
+      const { leftIn, rightIn } = solveEndMovements(lengthIn, rods, w, stiffness);
+
+      const ends = [
+        { side: "left", movementIn: leftIn, a: rods[0]!, s: rods[1]! - rods[0]! },
+        { side: "right", movementIn: rightIn, a: lengthIn - rods.at(-1)!, s: rods.at(-1)! - rods.at(-2)! },
+      ].map((end) => {
+        const ownLoadIn = (w * end.a ** 3 * (4 * end.s + 3 * end.a)) / (24 * stiffness);
+        const sagIn = Math.max(Math.abs(end.movementIn), ownLoadIn);
+        // 0.02 in per ft of 2a
+        return { ...end, ownLoadIn, sagIn, limitIn: (0.02 * 2 * end.a) / 12 };
+      });
+      const [left, right] = ends as [(typeof ends)[number], (typeof ends)[number]];
+      const worst = right.sagIn / right.limitIn > left.sagIn / left.limitIn ? right : left;
+
+      const context = `rods ${rods.join(", ")} on ${lengthIn} in`;
+      expect(inputValue(result, `Overhang, ${worst.side} end`), context).toBeCloseTo(worst.a, 9);
+      const movementIn = inputValue(result, "End movement from the whole beam")!;
+      expect(Math.abs(movementIn - worst.movementIn), context).toBeLessThan(1e-9);
+      expect(Math.abs(actual - worst.sagIn), context).toBeLessThan(1e-9);
+      expect(limit, context).toBeCloseTo(worst.limitIn, 9);
+
+      if (worst.sagIn === worst.ownLoadIn) governed.overhangOnly += 1;
+      else governed.wholeBeam += 1;
+      if (worst.movementIn < 0) governed.rising += 1;
+    }
+    // Guards against a generator that never reaches one of the cases.
+    for (const times of Object.values(governed)) expect(times).toBeGreaterThan(20);
+  });
+
+  it("has a test solver that agrees with the reference values and the textbook", () => {
+    // From a separate solver, for w = 3.62 and E I = 1.58e6 x 3.1640625: 0.015818 and 0.000618 in
+    const stiffness = 1.58e6 * 3.1640625;
+    const two = solveEndMovements(48, [16, 32], 3.62, stiffness);
+    expect(two.leftIn).toBeCloseTo(0.015818, 6);
+    expect(two.rightIn).toBeCloseTo(0.015818, 6);
+    const three = solveEndMovements(48, [8, 24, 40], 3.62, stiffness);
+    expect(three.leftIn).toBeCloseTo(0.000618, 6);
+    expect(three.rightIn).toBeCloseTo(0.000618, 6);
+    // One overhang, a = 5 and S = 15, w = E I = 1, M0 = -12.5, M1 = 0:
+    // 625 / 8 + 5 x (12.5 x 15 / 3 - 3375 / 24) = 78.125 + 5 x (62.5 - 140.625) = -312.5
+    expect(solveEndMovements(20, [0, 15], 1, 1).rightIn).toBeCloseTo(-312.5, 6);
   });
 
   it("passes with zero sag when the rods are at the shelf ends", () => {
@@ -134,6 +237,8 @@ describe("checkOverhangSag", () => {
     // w = 1.2115333, a = 48, S = 48:
     // 1.2115333 x 110,592 x (192 + 144) / (24 x 1.24e6 x 1)
     //   = 45,019,260 / 29,760,000 = 1.51274 in
+    // The whole beam, with M0 = -48^2 / 2 w = -1152 w and M1 = 0, gives a little less:
+    //   48^4 / 8 + 48 x (1152 x 48 / 3 - 48^3 / 24) = 663,552 + 663,552 = 1,327,104 w = 1.29664 in
     // limit 0.02 x 96 / 12 = 0.16 in
     const result = measured(checkOverhangSag(thin([0, 48], 100)));
     expect(result.status).toBe("fail");
@@ -146,7 +251,12 @@ describe("checkOverhangSag", () => {
 
   it("picks the end that uses most of its limit, even if its overhang is shorter", () => {
     // Overhangs 10 (next to a span of 8) and 9 (next to a span of 30).
-    // a^2 (4S + 3a): 100 x 62 = 6200 on the left, 81 x 147 = 11907 on the right.
+    // Middle moment: 8(-50) + 2(38)M + 30(-40.5) = -(512 + 27,000) / 4, so M = -69.25 (x w)
+    // Left:  whole beam 10^4 / 8 + 10 x (50 x 8/3 + 69.25 x 8/6 - 512/24) = 1250 + 2043.3 = 3293.3
+    //        own load 1000 x 62 / 24 = 2583.3, so 3293.3 / 10 = 329.3 per inch of overhang
+    // Right: whole beam 9^4 / 8 + 9 x (40.5 x 10 + 69.25 x 5 - 1125) = 820.1 - 3363.8 = -2543.6
+    //        own load 729 x 147 / 24 = 4465.1, so 4465.1 / 9 = 496.1 per inch of overhang
+    // The limit is proportional to the overhang, so the right end uses more of it.
     const result = checkOverhangSag(shelf({ size: [57, 12, 1], rods: [10, 18, 48], loadLb: 50 }));
     expect(inputValue(result, "Overhang, right end")).toBe(9);
     expect(inputValue(result, "Span next to it")).toBe(30);

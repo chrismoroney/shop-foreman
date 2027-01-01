@@ -38,9 +38,9 @@ function rodDetails(hardware: Hardware | undefined): string[] {
   const details = [
     "Drill one hole at each mark, square to the edge. Use the hole diameter, depth and height that the hardware maker specifies.",
   ];
-  if (hardware?.rodDiameterIn && hardware.rodLengthIn) {
+  if (hardware?.rodDiameterIn && hardware.rodLengthInsideShelfIn) {
     details.push(
-      `The checks used a rod diameter of ${inches(hardware.rodDiameterIn.value)}, reaching ${inches(hardware.rodLengthIn.value)} into the shelf. Measure yours first.`,
+      `The checks used a rod diameter of ${inches(hardware.rodDiameterIn.value)}, reaching ${inches(hardware.rodLengthInsideShelfIn.value)} into the shelf, measured from its back edge and not counting any part inside the wall. Measure yours first.`,
     );
   }
   return details;

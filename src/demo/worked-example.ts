@@ -9,7 +9,7 @@ export const madeUpRodDiametersIn = [0.5, 0.75] as const;
 /**
  * MADE-UP hardware, for the demo only. It is not a real product, and it is kept
  * out of src/data so that the app can never offer it. The plan gives the two
- * diameters and the 6 in length. The rating and its depth are invented here.
+ * diameters and the 6 in length inside the shelf. The rating and its depth are invented here.
  */
 function madeUpHardware(rodDiameterIn: number): Hardware {
   const madeUp = (value: number) => ({
@@ -25,8 +25,9 @@ function madeUpHardware(rodDiameterIn: number): Hardware {
     rodsPerBracket: null,
     ratedDepthIn: madeUp(12),
     ratedMomentLbIn: null,
+    ratedMomentBasis: null,
     rodDiameterIn: madeUp(rodDiameterIn),
-    rodLengthIn: madeUp(6),
+    rodLengthInsideShelfIn: madeUp(6),
   });
 }
 

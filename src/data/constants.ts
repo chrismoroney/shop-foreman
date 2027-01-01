@@ -58,6 +58,11 @@ export const structuralConstants: StructuralConstants = StructuralConstants.pars
     value: 180,
     note: "The front edge may droop by up to the shelf depth / 180. Not a published limit.",
   },
+  rodFitThicknessFraction: {
+    basis: "project_judgment",
+    value: 0.5,
+    note: "A rod may be up to half as thick as the slab, to leave wood above and below it. Not a published limit.",
+  },
   studAlignmentLimitIn: {
     basis: "project_judgment",
     value: 0.25,
@@ -66,6 +71,6 @@ export const structuralConstants: StructuralConstants = StructuralConstants.pars
   slabAssemblyToleranceIn: {
     basis: "project_judgment",
     value: 0.01,
-    note: "Parts may differ from the slab size by up to 0.01 in. Not a published limit.",
+    note: "Parts may differ from the slab size, and the slab from the size asked for, by up to 0.01 in. Not a published limit.",
   },
 } satisfies StructuralConstants);

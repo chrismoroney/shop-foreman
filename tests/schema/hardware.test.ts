@@ -10,8 +10,9 @@ const unrated = {
   rodsPerBracket: null,
   ratedDepthIn: null,
   ratedMomentLbIn: null,
+  ratedMomentBasis: null,
   rodDiameterIn: null,
-  rodLengthIn: null,
+  rodLengthInsideShelfIn: null,
 };
 
 const ok = (loadRatingLb: unknown) => Hardware.safeParse({ ...unrated, loadRatingLb }).success;
@@ -19,6 +20,17 @@ const ok = (loadRatingLb: unknown) => Hardware.safeParse({ ...unrated, loadRatin
 describe("Hardware", () => {
   it("allows a bracket whose ratings are all unknown", () => {
     expect(ok(null)).toBe(true);
+  });
+
+  it("requires an unknown rated moment basis to be stated, not left out", () => {
+    const { ratedMomentBasis: _omitted, ...rest } = unrated;
+    expect(Hardware.safeParse(rest).success).toBe(false);
+    expect(Hardware.safeParse({ ...unrated, ratedMomentBasis: "per_pair" }).success).toBe(true);
+    expect(Hardware.safeParse({ ...unrated, ratedMomentBasis: "per_shelf" }).success).toBe(false);
+  });
+
+  it("rejects the old, ambiguous rod length", () => {
+    expect(Hardware.safeParse({ ...unrated, rodLengthIn: null }).success).toBe(false);
   });
 
   it("rejects a rating with no source", () => {

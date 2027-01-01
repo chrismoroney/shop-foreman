@@ -1,9 +1,11 @@
 export { checkBudget, type BudgetInput } from "./budget";
 export { checkFrontDroop } from "./front-droop";
 export type { RodCheckInput } from "./hardware";
+export { checkMatchesRequest, type MatchesRequestInput } from "./matches-request";
 export { checkMountLoad } from "./mount-load";
 export { checkMountMoment } from "./mount-moment";
 export { checkOverhangSag } from "./overhang-sag";
+export { checkRodFit, type RodFitInput } from "./rod-fit";
 export { checkRodTipBending } from "./rod-tip-bending";
 export { checkSag } from "./sag";
 export type { SlabCheckInput } from "./shared";

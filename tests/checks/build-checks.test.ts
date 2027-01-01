@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { lumberDefaults, lumberStock, structuralConstants } from "@/data";
-import { checkSlabAssembly, checkStockFit, checkStudAlignment } from "@/domain/checks";
+import { checkMatchesRequest, checkSlabAssembly, checkStockFit, checkStudAlignment } from "@/domain/checks";
 import { sampleDesign } from "@/domain/sample";
 import { CheckResult, Design, type Part, type Tool } from "@/domain/schema";
 
@@ -36,6 +36,54 @@ const glueUp = (overrides: Partial<Design> = {}) =>
     joints: [glue("front", "back")],
     ...overrides,
   });
+
+describe("matches_request", () => {
+  const request = { lengthIn: 48, depthIn: 11.25, hardwareId: "example-rod" as string | null };
+  const check = (overrides: Partial<Design> = {}, brief: Partial<typeof request> = {}) =>
+    checkMatchesRequest({
+      design: design(overrides),
+      brief: { ...request, ...brief },
+      constants: structuralConstants,
+    });
+  const slab = (lengthIn: number, depthIn: number) => ({
+    slab: { lengthIn, depthIn, thicknessIn: 1.5 },
+  });
+
+  it("passes with no differences", () => {
+    expect(expectStatus(check(), "pass")).toMatchObject({ actual: 0, limit: 0 });
+  });
+
+  it("allows each size to be off by exactly the tolerance", () => {
+    // |48.01 - 48| = 0.01 and |11.24 - 11.25| = 0.01, both at the limit of 0.01 in
+    expectStatus(check(slab(48.01, 11.24)), "pass");
+    expect(expectStatus(check(slab(48.011, 11.25)), "fail").actual).toBe(1);
+    expect(expectStatus(check(slab(48, 11.239)), "fail").actual).toBe(1);
+  });
+
+  it("counts and names every difference", () => {
+    // Length, depth, and two of the three rods: 1 + 1 + 2 = 4
+    const mountingPoints = [
+      { id: "rod-1", xIn: 8, hardwareId: "other-rod" },
+      { id: "rod-2", xIn: 24, hardwareId: "example-rod" },
+      { id: "rod-3", xIn: 40, hardwareId: "third-rod" },
+    ];
+    const result = expectStatus(check({ ...slab(47, 10), mountingPoints }), "fail");
+    expect(result.actual).toBe(4);
+    expect(result.suggestion).toBe(
+      "Change the design to match the request: the slab is 47 in long, not 48 in; the slab is 10 in deep, not 11.25 in; rod-1 uses 'other-rod', not 'example-rod'; rod-3 uses 'third-rod', not 'example-rod'.",
+    );
+  });
+
+  it("can't verify unknown hardware, unless a size is already wrong", () => {
+    const missing = "the hardware you want to use";
+    expect(expectStatus(check({}, { hardwareId: null }), "cannot_verify").missing).toEqual([missing]);
+    for (const size of [slab(44, 11.25), slab(48, 9.25)]) {
+      const result = expectStatus(check(size, { hardwareId: null }), "fail");
+      expect(result.actual).toBe(1);
+      expect(result.suggestion).toContain(`Also needed: ${missing}.`);
+    }
+  });
+});
 
 describe("stud_alignment", () => {
   const check = (rods: number[], studPositionsIn: number[] | null) =>

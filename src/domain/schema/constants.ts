@@ -37,6 +37,8 @@ export const StructuralConstants = z.strictObject({
   rodTipSafetyFactor: JudgmentConstant,
   /** The front edge may droop by the shelf depth divided by this. */
   frontDroopDepthDivisor: JudgmentConstant,
+  /** A rod may be as thick as the slab thickness times this. */
+  rodFitThicknessFraction: JudgmentConstant,
   studAlignmentLimitIn: JudgmentConstant,
   slabAssemblyToleranceIn: JudgmentConstant,
 });

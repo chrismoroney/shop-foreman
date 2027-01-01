@@ -13,6 +13,7 @@ describe("npm run demo", () => {
     for (const section of [half, threeQuarter]) {
       for (const text of [
         "Slab self-weight: 13.7592 lb",
+        "Design matches your request: 0 differences, limit 0 differences",
         "0.0006179 in, limit 0.02667 in",
         "0.001359 in, limit 0.02667 in",
         "27.46 psi, limit 2,525 psi",
@@ -29,8 +30,12 @@ describe("npm run demo", () => {
     expect(half).toContain("Verdict: FAIL");
     expect(half).toContain("0.1231 in, limit 0.0625 in");
     expect(half).toContain("DRAFT Build steps");
+    expect(half).toContain("Rods fit the slab's thickness: 0.5 in, limit 0.75 in");
+    // Only the droop fails.
+    expect(half.match(/^  FAIL /gm)).toHaveLength(1);
     expect(threeQuarter).toContain("Verdict: PASS");
     expect(threeQuarter).toContain("0.02432 in, limit 0.0625 in");
+    expect(threeQuarter).toContain("Rods fit the slab's thickness: 0.75 in, limit 0.75 in");
     expect(threeQuarter).not.toContain("DRAFT");
   });
 });

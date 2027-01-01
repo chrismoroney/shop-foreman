@@ -1,9 +1,11 @@
 import {
   checkBudget,
   checkFrontDroop,
+  checkMatchesRequest,
   checkMountLoad,
   checkMountMoment,
   checkOverhangSag,
+  checkRodFit,
   checkRodTipBending,
   checkSag,
   checkSlabAssembly,
@@ -28,7 +30,7 @@ import { decideVerdict, type Verdict } from "./verdict";
 /** The design, what the user said, and the data files. Domain code never loads data itself. */
 export interface ReviewInput {
   design: Design;
-  brief: Pick<ProjectBrief, "load" | "studPositionsIn" | "tools" | "budgetUsd">;
+  brief: ProjectBrief;
   hardware: readonly Hardware[];
   materials: readonly WoodMaterial[];
   stock: readonly LumberStock[];
@@ -37,14 +39,17 @@ export interface ReviewInput {
   prices: PriceList;
 }
 
-type CheckInput = Omit<ReviewInput, "brief"> & ReviewInput["brief"];
+/** The brief is spread out for the checks that read one value, and kept whole for the one that compares it. */
+type CheckInput = ReviewInput & ProjectBrief;
 
 /** Keyed by ID, so adding a check to the schema without running it here doesn't compile. */
 const checks: Record<CheckId, (input: CheckInput) => CheckResult> = {
+  matches_request: checkMatchesRequest,
   slab_assembly: checkSlabAssembly,
   sag: checkSag,
   overhang_sag: checkOverhangSag,
   wood_bending: checkWoodBending,
+  rod_fit: checkRodFit,
   front_droop: checkFrontDroop,
   rod_tip_bending: checkRodTipBending,
   mount_load: checkMountLoad,
@@ -60,8 +65,8 @@ export interface CheckReport {
   verdict: Verdict;
 }
 
-export function runChecks({ brief, ...rest }: ReviewInput): CheckReport {
-  const input: CheckInput = { ...rest, ...brief };
+export function runChecks(review: ReviewInput): CheckReport {
+  const input: CheckInput = { ...review, ...review.brief };
   const results = CheckId.options.map((id) => checks[id](input));
   return { results, verdict: decideVerdict(results) };
 }

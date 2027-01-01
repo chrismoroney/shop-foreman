@@ -5,12 +5,14 @@ import {
   checkFrontDroop,
   checkMountLoad,
   checkMountMoment,
+  checkRodFit,
   checkRodTipBending,
   rodLoads,
   type RodCheckInput,
 } from "@/domain/checks";
 import { sampleDesign } from "@/domain/sample";
 import { CheckResult, Design, Hardware } from "@/domain/schema";
+import { seededRandom } from "../support/seeded-random";
 
 const checks = [
   ["front_droop", checkFrontDroop],
@@ -25,17 +27,19 @@ const madeUpValues = {
   ratedDepthIn: 12,
   ratedMomentLbIn: null,
   rodDiameterIn: 0.75,
-  rodLengthIn: 6,
+  rodLengthInsideShelfIn: 6,
 };
 type Dimension = keyof typeof madeUpValues;
 type MadeUp = Partial<
-  Record<Dimension, number | null> & Pick<Hardware, "id" | "ratingBasis" | "rodsPerBracket">
+  Record<Dimension, number | null> & 
+    Pick<Hardware, "id" | "ratingBasis" | "ratedMomentBasis" | "rodsPerBracket">
 >;
 
 function madeUpHardware(overrides: MadeUp = {}): Hardware {
   const values = {
     id: "made-up-rod",
     ratingBasis: "per_rod",
+    ratedMomentBasis: "per_rod",
     rodsPerBracket: null,
     ...madeUpValues,
     ...overrides,
@@ -51,12 +55,13 @@ function madeUpHardware(overrides: MadeUp = {}): Hardware {
     name: "Made-up test rod",
     manufacturer: null,
     ratingBasis: values.ratingBasis,
+    ratedMomentBasis: values.ratedMomentBasis,
     rodsPerBracket: values.rodsPerBracket,
     loadRatingLb: sourced("loadRatingLb"),
     ratedDepthIn: sourced("ratedDepthIn"),
     ratedMomentLbIn: sourced("ratedMomentLbIn"),
     rodDiameterIn: sourced("rodDiameterIn"),
-    rodLengthIn: sourced("rodLengthIn"),
+    rodLengthInsideShelfIn: sourced("rodLengthInsideShelfIn"),
   });
 }
 
@@ -186,25 +191,26 @@ describe("checkRodTipBending", () => {
     // Self-weight 0.5 x 0.42 x 62.4 x 1.12 = 14.67648 lb, w = 174.67648 / 48 = 3.6390933 lb/in
     // c = 24 - 4 = 20 in, m = (3.6390933 / 24) x 400 / 2 = 30.325778
     // 6 x 30.325778 / 0.5625 = 323.47497 psi, limit 135 psi
-    const input = shelf({ size: [48, 24, 0.75], hardware: { rodLengthIn: 4 } });
+    const input = shelf({ size: [48, 24, 0.75], hardware: { rodLengthInsideShelfIn: 4 } });
     const result = measured(checkRodTipBending(input));
     expect(result.status).toBe("fail");
     expect(result.actual).toBeCloseTo(323.47497, 4);
   });
 
   it("has no wood left to bend when the rod is exactly as long as the shelf is deep", () => {
-    const result = measured(checkRodTipBending(shelf({ hardware: { rodLengthIn: 11.25 } })));
+    const result = measured(checkRodTipBending(shelf({ hardware: { rodLengthInsideShelfIn: 11.25 } })));
     expect(result).toMatchObject({ status: "pass", actual: 0, limit: 135 });
   });
 
   it("fails rods longer than the shelf depth", () => {
     // Without this, c = 11.25 - 11.26 = -0.01 would square to almost no stress and pass.
-    const result = measured(checkRodTipBending(shelf({ hardware: { rodLengthIn: 11.26 } })));
+    const result = measured(checkRodTipBending(shelf({ hardware: { rodLengthInsideShelfIn: 11.26 } })));
     expect(result).toMatchObject({ status: "fail", actual: 11.26, limit: 11.25, unit: "in" });
+    expect(inputValue(result, "Rod length inside the shelf (r), measured from")).toBe(11.26);
   });
 
   it("fails rods that are too long even when the wood's strength is unknown", () => {
-    const input = shelf({ materialId: "maple-red", hardware: { rodLengthIn: 12 } });
+    const input = shelf({ materialId: "maple-red", hardware: { rodLengthInsideShelfIn: 12 } });
     expect(checkRodTipBending(input).status).toBe("fail");
   });
 
@@ -273,7 +279,7 @@ describe("mount checks", () => {
       "load rating of Made-up test rod for a 11.251 in deep shelf (it is rated only up to 11.25 in)";
     expect(missingFrom(checkMountLoad(past))).toEqual([reason]);
     expect(missingFrom(checkMountMoment(past))).toEqual([
-      `${reason}, or a rated moment per rod instead`,
+      `${reason}, or a rated moment instead`,
     ]);
   });
 
@@ -301,17 +307,149 @@ describe("mount checks", () => {
     }
   });
 
-  it("show a rod that is pushed upward as information", () => {
-    // 22 x 11.25 x 1.5 = 371.25 in^3, self-weight (371.25 / 1728) x 29.35296 = 6.3063 lb
-    // User load 15.6937 makes w = 22 / 22 = 1 lb/in.
-    // Rods at 0, 2, 22: 2(22) M = -(8 + 8000)/4, so M = -45.5
-    // R1 = 1 - 45.5/2 = -21.75, R3 = 10 - 45.5/20 = 7.725, R2 = 22 + 21.75 - 7.725 = 36.025
-    const input = shelf({ size: [22, 11.25, 1.5], rods: [0, 2, 22], loadLb: 15.6937 });
-    const result = measured(checkMountLoad(input));
-    expect(result.actual).toBeCloseTo(36.025, 3);
-    expect(result.information).toHaveLength(1);
-    expect(result.information[0]?.name).toContain("rod-1");
-    expect(result.information[0]?.value).toBeCloseTo(21.75, 3);
+  it.each([
+    // A made-up 1200 lb-in rated moment and a 240 lb load rating, so the two bases can differ.
+    // per rod: 1200, whatever the bracket has
+    ["per_rod", 2, 1200, "pass"],
+    // per bracket of 2: 1200 / 2 = 600
+    ["per_bracket", 2, 600, "pass"],
+    // pair of 1-rod brackets: 1200 / (2 x 1) = 600
+    ["per_pair", 1, 600, "pass"],
+    // pair of 2-rod brackets: 1200 / (2 x 2) = 300, under 346.16
+    ["per_pair", 2, 300, "fail"],
+  ] as const)("convert a %s rated moment with %i per bracket", (basis, rods, limit, status) => {
+    const input = shelf({
+      hardware: {
+        loadRatingLb: 240,
+        ratedMomentLbIn: 1200,
+        ratedMomentBasis: basis,
+        rodsPerBracket: rods,
+      },
+    });
+    expect(measured(checkMountMoment(input))).toMatchObject({ status, limit });
+    // The load rating keeps its own basis, per rod.
+    expect(measured(checkMountLoad(input))).toMatchObject({ status: "pass", limit: 240 });
+  });
+
+  it("never fall back to the load rating when a rated moment can't be converted", () => {
+    // The load rating alone would give 100 x 12 / 2 = 600 lb-in, which covers 346.16.
+    for (const [hardware, missing] of [
+      [
+        { ratedMomentBasis: null },
+        "what the rated moment of Made-up test rod applies to (a rod, a bracket or a pair)",
+      ],
+      [{ ratedMomentBasis: "per_bracket" }, "number of rods per bracket of Made-up test rod"],
+      [{ ratedMomentBasis: "per_pair" }, "number of rods per bracket of Made-up test rod"],
+    ] as [MadeUp, string][]) {
+      const input = shelf({ hardware: { ...hardware, ratedMomentLbIn: 400 } });
+      expect(missingFrom(checkMountMoment(input))).toEqual([missing]);
+      expect(checkMountLoad(input).status).toBe("pass");
+    }
+  });
+});
+
+describe("rods pushed upward", () => {
+  const upwardOn = (rods: string) =>
+    `a rating for upward force on ${rods}. A load rating may not cover upward force, and spacing the rods more evenly avoids it`;
+  // 22 x 11.25 x 1.5 = 371.25 in^3, self-weight (371.25 / 1728) x 29.35296 = 6.3063 lb
+  // User load 15.6937 makes w = 22 / 22 = 1 lb/in.
+  // Rods at 0, 2, 22: 2(22) M = -(8 + 8000)/4, so M = -45.5
+  // R1 = 1 - 45.5/2 = -21.75, R3 = 10 - 45.5/20 = 7.725, R2 = 22 + 21.75 - 7.725 = 36.025 lb
+  // Moment: 36.025 x 11.25 / 2 = 202.64 lb-in
+  const uneven = { size: [22, 11.25, 1.5] as [number, number, number], rods: [0, 2, 22], loadLb: 15.6937 };
+
+  it("can't be verified, even with a rating that covers the worst load", () => {
+    // Limits 100 lb and 600 lb-in, both well over the actual values.
+    for (const check of [checkMountLoad, checkMountMoment]) {
+      const result = check(shelf(uneven));
+      expect(missingFrom(result)).toEqual([upwardOn("rod-1 (21.8 lb)")]);
+      expect(inputValue(result, "Worst load on one rod")).toBeCloseTo(36.025, 3);
+    }
+    // A rated moment doesn't say which way it applies either.
+    const input = shelf({ ...uneven, hardware: { ratedMomentLbIn: 900 } });
+    expect(missingFrom(checkMountMoment(input))).toEqual([upwardOn("rod-1 (21.8 lb)")]);
+  });
+
+  it("still fail on size, and show the upward push as information", () => {
+    // A made-up 30 lb rating: 36.025 > 30 lb, and 202.64 > 30 x 12 / 2 = 180 lb-in
+    for (const check of [checkMountLoad, checkMountMoment]) {
+      const result = measured(check(shelf({ ...uneven, hardware: { loadRatingLb: 30 } })));
+      expect(result.status).toBe("fail");
+      expect(result.information).toHaveLength(1);
+      expect(result.information[0]?.name).toContain("rod-1");
+      expect(result.information[0]?.value).toBeCloseTo(21.75, 3);
+    }
+  });
+
+  it("are named together with a missing rating", () => {
+    const input = shelf({ ...uneven, hardware: { loadRatingLb: null } });
+    expect(missingFrom(checkMountLoad(input))).toEqual([
+      "load rating of Made-up test rod",
+      upwardOn("rod-1 (21.8 lb)"),
+    ]);
+  });
+
+  it("names every one of them", () => {
+    // Self-weight as above but 24 in long: (405 / 1728) x 29.35296 = 6.8796 lb, and
+    // 17.1204 lb more makes w = 1 lb/in. Rods at 0, 2, 22, 24: spans 2, 20, 2, symmetrical.
+    // 2(22)M + 20M = -(8 + 8000)/4, so M = -2002/64 = -31.28125
+    // R1 = R4 = 1 - 31.28125/2 = -14.640625
+    const input = shelf({ size: [24, 11.25, 1.5], rods: [0, 2, 22, 24], loadLb: 17.1204 });
+    expect(missingFrom(checkMountLoad(input))).toEqual([
+      upwardOn("rod-1 (14.6 lb) and rod-4 (14.6 lb)"),
+    ]);
+  });
+
+  it("aren't reported when a rod carries exactly nothing, apart from rounding", () => {
+    // Spans S and T from a rod at 0: R1 = w S / 2 + M / S, which is 0 when M = -w S^2 / 2.
+    // Put that in 2(S + T) M = -w (S^3 + T^3) / 4 and divide by w (S + T):
+    //   S^2 = (S^2 - S T + T^2) / 4, so T^2 - S T - 3 S^2 = 0 and T = S (1 + sqrt 13) / 2
+    for (const s of [3, 5, 7, 9, 10, 11, 13]) {
+      const t = (s * (1 + Math.sqrt(13))) / 2;
+      const at = (extraIn: number) =>
+        shelf({ size: [s + t + extraIn, 11.25, 1.5], rods: [0, s, s + t + extraIn], loadLb: 30 });
+      expect(checkMountLoad(at(0)).status).toBe("pass");
+      // A span only 0.001 in longer pushes the rod up for real.
+      expect(checkMountLoad(at(0.001)).status).toBe("cannot_verify");
+    }
+  });
+});
+
+describe("checkRodFit", () => {
+  it.each([
+    // Limit 1.5 x 1/2 = 0.75 in. The plan's two diameters fit, one of them exactly.
+    [0.5, 1.5, "pass"],
+    [0.75, 1.5, "pass"],
+    [0.751, 1.5, "fail"],
+    [2, 1.5, "fail"],
+    // Limit 0.75 x 1/2 = 0.375 in
+    [0.5, 0.75, "fail"],
+  ] as const)("a %s in rod in a %s in slab: %s", (rodDiameterIn, thicknessIn, status) => {
+    const input = shelf({ size: [48, 11.25, thicknessIn], hardware: { rodDiameterIn } });
+    const result = measured(checkRodFit(input));
+    expect(result).toMatchObject({
+      id: "rod_fit",
+      status,
+      actual: rodDiameterIn,
+      limit: thicknessIn / 2,
+      unit: "in",
+    });
+    expect(result.assumptions.join()).toContain("Not a published limit");
+  });
+
+  it("says how thick a slab the rod needs", () => {
+    // 2 / (1/2) = 4 in
+    const result = checkRodFit(shelf({ hardware: { rodDiameterIn: 2 } }));
+    expect(result).toMatchObject({ suggestion: expect.stringContaining("at least 4 in thick") });
+  });
+
+  it("can't verify an unknown diameter or unknown hardware", () => {
+    expect(missingFrom(checkRodFit(shelf({ hardware: { rodDiameterIn: null } })))).toEqual([
+      "rod diameter of Made-up test rod",
+    ]);
+    expect(missingFrom(checkRodFit({ ...shelf(), hardware: [] }))).toEqual([
+      "hardware data for 'made-up-rod'",
+    ]);
   });
 });
 
@@ -320,7 +458,7 @@ describe("each missing hardware value on its own", () => {
   const basis = `what the ${rating} applies to (a rod, a bracket or a pair)`;
   const rodsPerBracket = "number of rods per bracket of Made-up test rod";
   const depth = `shelf depth that the ${rating} was stated for`;
-  const instead = ", or a rated moment per rod instead";
+  const instead = ", or a rated moment instead";
 
   it.each([
     ["loadRatingLb", { mount_load: rating, mount_moment: rating + instead }],
@@ -328,8 +466,13 @@ describe("each missing hardware value on its own", () => {
     ["rodsPerBracket", { mount_load: rodsPerBracket, mount_moment: rodsPerBracket + instead }],
     ["ratedDepthIn", { mount_load: depth, mount_moment: depth + instead }],
     ["rodDiameterIn", { front_droop: "rod diameter of Made-up test rod" }],
-    ["rodLengthIn", { rod_tip_bending: "rod length of Made-up test rod" }],
+    ["rodLengthInsideShelfIn", {
+        rod_tip_bending:
+          "rod length inside the shelf of Made-up test rod, measured from the shelf's back edge and not counting any part inside the wall",
+      }],
     ["ratedMomentLbIn", {}],
+    // There is no rated moment here, so what one would apply to doesn't matter.
+    ["ratedMomentBasis", {}],
   ] as [keyof MadeUp, Partial<Record<string, string>>][])("%s", (key, affected) => {
     // 300 lb over a bracket of 2 is 150 lb per rod, so everything else passes.
     const hardware = { loadRatingLb: 300, ratingBasis: "per_bracket", rodsPerBracket: 2 } as const;
@@ -399,16 +542,6 @@ describe.each(checks)("%s", (id, check) => {
 });
 
 describe("property: removing a value never earns a pass", () => {
-  /** A repeatable random source (the mulberry32 generator), so a failure can be reproduced. */
-  function seededRandom(seed: number) {
-    return () => {
-      seed = (seed + 0x6d2b79f5) | 0;
-      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
-    };
-  }
-
   const random = seededRandom(1);
   const between = (low: number, high: number) => low + random() * (high - low);
   const pick = <T>(options: readonly T[]): T => options[Math.floor(random() * options.length)]!;
@@ -427,8 +560,9 @@ describe("property: removing a value never earns a pass", () => {
         rodsPerBracket: pick([1, 2, 3]),
         ratedDepthIn: between(8, 16),
         ratedMomentLbIn: pick([null, between(100, 2000)]),
+        ratedMomentBasis: pick(["per_rod", "per_bracket", "per_pair"]),
         rodDiameterIn: pick([0.5, 0.625, 0.75]),
-        rodLengthIn: between(3, 10),
+        rodLengthInsideShelfIn: between(3, 10),
       },
     });
   };
@@ -451,8 +585,9 @@ describe("property: removing a value never earns a pass", () => {
       without("rodsPerBracket"),
       without("ratedDepthIn"),
       without("ratedMomentLbIn"),
+      without("ratedMomentBasis"),
       without("rodDiameterIn"),
-      without("rodLengthIn"),
+      without("rodLengthInsideShelfIn"),
       withoutWood("specificGravity"),
       withoutWood("tensionPerpendicularPsi"),
       { name: "hardware", input: { ...input, hardware: [] } },
@@ -463,11 +598,16 @@ describe("property: removing a value never earns a pass", () => {
 
   /** What each check needs, written out separately from the code under test. */
   function needs(id: string, { hardware: [hardware] }: RodCheckInput): string[] {
+    if (id === "rod_fit") return ["hardware", "rodDiameterIn"];
     const always = ["specificGravity", "hardware", "materials", "rods"];
     if (id === "front_droop") return [...always, "rodDiameterIn"];
-    if (id === "rod_tip_bending") return [...always, "rodLengthIn", "tensionPerpendicularPsi"];
+    if (id === "rod_tip_bending") return [...always, "rodLengthInsideShelfIn", "tensionPerpendicularPsi"];
     // A rated moment is an alternative to the load rating, so only one of them is needed.
-    if (id === "mount_moment" && hardware!.ratedMomentLbIn) return always;
+    // It still needs its own basis, and must not fall back to the load rating without it.
+    if (id === "mount_moment" && hardware!.ratedMomentLbIn) {
+      const shared = hardware!.ratedMomentBasis !== "per_rod";
+      return [...always, "ratedMomentBasis", ...(shared ? ["rodsPerBracket"] : [])];
+    }
     const rating = ["loadRatingLb", "ratingBasis", "ratedDepthIn"];
     if (hardware!.ratingBasis !== "per_rod") rating.push("rodsPerBracket");
     return [...always, ...rating];
@@ -475,7 +615,7 @@ describe("property: removing a value never earns a pass", () => {
 
   const inputs = Array.from({ length: 300 }, randomShelf);
 
-  it.each(checks)("%s", (id, check) => {
+  it.each([...checks, ["rod_fit", checkRodFit] as const])("%s", (id, check) => {
     const seen = new Set<string>();
     for (const input of inputs) {
       const before = CheckResult.parse(check(input)).status;

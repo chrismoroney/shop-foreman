@@ -133,6 +133,7 @@ describe("constants", () => {
       woodBendingSafetyFactor: [4, "project_judgment"],
       rodTipSafetyFactor: [4, "project_judgment"],
       frontDroopDepthDivisor: [180, "project_judgment"],
+      rodFitThicknessFraction: [0.5, "project_judgment"],
       studAlignmentLimitIn: [0.25, "project_judgment"],
       slabAssemblyToleranceIn: [0.01, "project_judgment"],
     });

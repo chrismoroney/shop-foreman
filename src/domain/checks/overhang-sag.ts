@@ -9,17 +9,18 @@ import {
   type Description,
   type SlabCheckInput,
 } from "./shared";
-import type { Overhang } from "./statics";
+import { endMovements, type EndMovement } from "./statics";
 
 export function checkOverhangSag(input: SlabCheckInput): CheckResult {
   const { constants } = input;
   const description: Description = {
     id: "overhang_sag",
     label: "Sag at the overhanging ends",
-    formula: `w a^3 (4S + 3a) / (24 E I) <= ${constants.sagLimitInPerFt.value} in per ft of 2a, where I = b t^3 / 12`,
+    formula: `the larger of |w a^4 / (8 E I) + a (-M0 S / 3 - M1 S / 6 - w S^3 / 24) / (E I)| and w a^3 (4S + 3a) / (24 E I) <= ${constants.sagLimitInPerFt.value} in per ft of 2a, where I = b t^3 / 12`,
     assumptions: [
       ...slabAssumptions,
-      "Each end is worked out from its own overhang and the span next to it. Load on the other spans and the other overhang can add to or reduce the real sag, and is not counted.",
+      "The first formula is the real movement of the end with the load over the whole shelf. M0 and M1 are the moments at the end rod and the next one. An end that rises counts the same as one that drops.",
+      "The second formula counts only the load on the overhang. It is kept as a minimum, because a shelf loaded mostly at an end doesn't get the help of weight between the rods.",
     ],
   };
 
@@ -28,26 +29,42 @@ export function checkOverhangSag(input: SlabCheckInput): CheckResult {
   const { wood, layout, wLbPerIn, inertiaIn4, inputs } = prepared.statics;
 
   // The worst end is the one that uses most of its own limit, which is not
-  // always the longer one. Sag / limit is proportional to a^2 (4S + 3a).
-  const severity = ({ lengthIn: a, neighborSpanIn: s }: Overhang) => a ** 2 * (4 * s + 3 * a);
-  const [left, right] = layout.overhangs;
-  const worst = severity(right) > severity(left) ? right : left;
-  const { lengthIn: overhangIn, neighborSpanIn } = worst;
+  // always the longer one.
+  const measure = (end: EndMovement) => {
+    const actual = Math.max(Math.abs(end.fullBeamIn), end.overhangOnlyIn);
+    const limit = sagLimitIn(2 * end.overhang.lengthIn, constants);
+    // With no overhang both are 0. An overflow comes first, so it reaches the result.
+    const used = Number.isFinite(actual) ? (actual === 0 ? 0 : actual / limit) : Infinity;
+    return { ...end, actual, limit, used };
+  };
+  const stiffness = wood.modulusOfElasticityPsi * inertiaIn4;
+  const [left, right] = endMovements(layout, wLbPerIn, stiffness);
+  const [leftEnd, rightEnd] = [measure(left), measure(right)];
+  const worst = rightEnd.used > leftEnd.used ? rightEnd : leftEnd;
+  const { side, rod, lengthIn: overhangIn, neighborSpanIn } = worst.overhang;
+
+  // A rising end is caused by the span, so a shorter overhang wouldn't fix it.
+  const rises = -worst.fullBeamIn > worst.overhangOnlyIn;
+  const change = rises
+    ? `The ${side} end is levered up by the sag of the ${inches(neighborSpanIn)} span next to it. Shorten that span by adding a rod or moving ${rod.id} inward`
+    : `Shorten the ${inches(overhangIn)} overhang at the ${side} end by placing a rod closer to that end than ${rod.id}`;
 
   return compare(description, {
-    actual:
-      (wLbPerIn * overhangIn ** 3 * (4 * neighborSpanIn + 3 * overhangIn)) /
-      (24 * wood.modulusOfElasticityPsi * inertiaIn4),
-    limit: sagLimitIn(2 * overhangIn, constants),
+    actual: worst.actual,
+    limit: worst.limit,
     unit: "in",
     inputs: [
       ...inputs,
       { name: "Moment of inertia (I)", value: inertiaIn4, unit: "in^4" },
-      { name: `Overhang, ${worst.side} end (a)`, value: overhangIn, unit: "in" },
+      { name: `Overhang, ${side} end (a)`, value: overhangIn, unit: "in" },
       { name: "Span next to it (S)", value: neighborSpanIn, unit: "in" },
+      { name: `Moment at the end rod, ${rod.id} (M0)`, value: worst.endMomentLbIn, unit: "lb-in" },
+      { name: "Moment at the next rod (M1)", value: worst.nextMomentLbIn, unit: "lb-in" },
+      { name: "End movement from the whole beam, downward positive", value: worst.fullBeamIn, unit: "in" },
+      { name: "End sag from the overhang's load alone", value: worst.overhangOnlyIn, unit: "in" },
       { name: "Sag limit", value: constants.sagLimitInPerFt.value, unit: "in per ft" },
     ],
     information: [],
-    suggestion: `Shorten the ${inches(overhangIn)} overhang at the ${worst.side} end by placing a rod closer to that end than ${worst.rod.id}, or use a thicker slab or a stiffer wood.`,
+    suggestion: `${change}, or use a thicker slab or a stiffer wood.`,
   });
 }

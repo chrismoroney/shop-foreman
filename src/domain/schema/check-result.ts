@@ -1,10 +1,12 @@
 import { z } from "zod";
 
 export const CheckId = z.enum([
+  "matches_request",
   "slab_assembly",
   "sag",
   "overhang_sag",
   "wood_bending",
+  "rod_fit",
   "front_droop",
   "rod_tip_bending",
   "mount_load",

@@ -1,4 +1,4 @@
-import type { Hardware } from "../schema";
+import type { Design, Hardware, RatingBasis } from "../schema";
 import {
   prepareSlab,
   slabAssumptions,
@@ -7,7 +7,7 @@ import {
   type SlabStatics,
   type WoodProperty,
 } from "./shared";
-import { rodLoads, type RodLoad } from "./statics";
+import { pushedUpRods, rodLoads, type RodLoad } from "./statics";
 
 /** What the rod checks read. Code looks up the hardware by ID and passes it in. */
 export interface RodCheckInput extends SlabCheckInput {
@@ -26,6 +26,9 @@ export const ratingAssumptions = [
   "A rating is used only for shelves up to the depth it was stated for, and is never extrapolated.",
 ];
 
+export const upliftAssumption =
+  "A rating covers weight pressing down. If the slab pushes any rod upward, this check can't pass.";
+
 /** The values a check read from the hardware, or the names of the ones it couldn't. */
 export type Reading<V> =
   | { ok: true; values: V; inputs: NamedNumber[] }
@@ -35,7 +38,10 @@ export type Reading<V> =
 export function findHardware({
   design,
   hardware,
-}: Pick<RodCheckInput, "design" | "hardware">): Reading<Hardware> {
+}: {
+  design: Pick<Design, "mountingPoints">;
+  hardware: readonly Hardware[];
+}): Reading<Hardware> {
   const ids = [...new Set(design.mountingPoints.map(({ hardwareId }) => hardwareId))];
   if (ids.length !== 1) {
     const missing = [`the same hardware for every rod (the design uses ${ids.join(", ")})`];
@@ -53,10 +59,39 @@ export function readRodDiameter({ name, rodDiameterIn }: Hardware): Reading<numb
   return { ok: true, values: value, inputs: [{ name: "Rod diameter (D)", value, unit: "in" }] };
 }
 
-export function readRodLength({ name, rodLengthIn }: Hardware): Reading<number> {
-  if (!rodLengthIn) return { ok: false, missing: [`rod length of ${name}`], inputs: [] };
-  const { value } = rodLengthIn;
-  return { ok: true, values: value, inputs: [{ name: "Rod length (r)", value, unit: "in" }] };
+/** Spelled out, because a maker's "rod length" may include the part inside the wall. */
+const measuredInsideShelf =
+  "measured from the shelf's back edge and not counting any part inside the wall";
+export const rodLengthName = `Rod length inside the shelf (r), ${measuredInsideShelf}`;
+
+export function readRodLength({ name, rodLengthInsideShelfIn }: Hardware): Reading<number> {
+  if (!rodLengthInsideShelfIn) {
+    const missing = [`rod length inside the shelf of ${name}, ${measuredInsideShelf}`];
+    return { ok: false, missing, inputs: [] };
+  }
+  const { value } = rodLengthInsideShelfIn;
+  return { ok: true, values: value, inputs: [{ name: rodLengthName, value, unit: "in" }] };
+}
+
+/** How many rods share a rating, assumed equally. This is what converts it to one rod. */
+export function readSharing(
+  { name, rodsPerBracket }: Hardware,
+  basis: RatingBasis | null,
+  ratingName: "load rating" | "rated moment",
+): Reading<number> {
+  if (basis === null) {
+    const missing = [`what the ${ratingName} of ${name} applies to (a rod, a bracket or a pair)`];
+    return { ok: false, missing, inputs: [] };
+  }
+  if (basis !== "per_rod" && rodsPerBracket === null) {
+    return { ok: false, missing: [`number of rods per bracket of ${name}`], inputs: [] };
+  }
+  const value = basis === "per_rod" ? 1 : rodsPerBracket! * (basis === "per_pair" ? 2 : 1);
+  return {
+    ok: true,
+    values: value,
+    inputs: [{ name: `Rods sharing the ${ratingName}`, value, unit: "" }],
+  };
 }
 
 /**
@@ -67,7 +102,7 @@ export function readRating(
   hardware: Hardware,
   shelfDepthIn: number,
 ): Reading<{ perRodLb: number; ratedDepthIn: number }> {
-  const { name, ratingBasis } = hardware;
+  const { name } = hardware;
   const rating = hardware.loadRatingLb?.value;
   const ratedDepthIn = hardware.ratedDepthIn?.value;
   const missing: string[] = [];
@@ -76,19 +111,9 @@ export function readRating(
   if (rating === undefined) missing.push(`load rating of ${name}`);
   else inputs.push({ name: "Load rating as stated", value: rating, unit: "lb" });
 
-  let sharedByRods: number | null = null;
-  if (ratingBasis === null) {
-    missing.push(`what the load rating of ${name} applies to (a rod, a bracket or a pair)`);
-  } else if (ratingBasis === "per_rod") {
-    sharedByRods = 1;
-  } else if (hardware.rodsPerBracket === null) {
-    missing.push(`number of rods per bracket of ${name}`);
-  } else {
-    sharedByRods = hardware.rodsPerBracket * (ratingBasis === "per_pair" ? 2 : 1);
-  }
-  if (sharedByRods !== null) {
-    inputs.push({ name: "Rods sharing the load rating", value: sharedByRods, unit: "" });
-  }
+  const sharing = readSharing(hardware, hardware.ratingBasis, "load rating");
+  inputs.push(...sharing.inputs);
+  if (!sharing.ok) missing.push(...sharing.missing);
 
   if (ratedDepthIn === undefined) {
     missing.push(`shelf depth that the load rating of ${name} was stated for`);
@@ -105,12 +130,12 @@ export function readRating(
   if (
     missing.length > 0 ||
     rating === undefined ||
-    sharedByRods === null ||
+    !sharing.ok ||
     ratedDepthIn === undefined
   ) {
     return { ok: false, missing, inputs };
   }
-  const perRodLb = rating / sharedByRods;
+  const perRodLb = rating / sharing.values;
   inputs.push({ name: "Rating per rod", value: perRodLb, unit: "lb" });
   return { ok: true, values: { perRodLb, ratedDepthIn }, inputs };
 }
@@ -131,6 +156,27 @@ export function prepareRods<P extends WoodProperty, V>(
   }
   const missing = [...(slab.ok ? [] : slab.missing), ...(reading.ok ? [] : reading.missing)];
   return { ok: false, missing, inputs };
+}
+
+/**
+ * Rods that the slab pushes upward. Every rating here is for weight pressing
+ * down, so neither mount check can pass while there are any.
+ */
+export function findUplift(input: RodCheckInput): { missing: string[]; information: NamedNumber[] } {
+  const slab = prepareSlab(input, "specificGravity");
+  const pushedUp = slab.ok ? pushedUpRods(slab.statics.layout, slab.statics.wLbPerIn) : [];
+  if (pushedUp.length === 0) return { missing: [], information: [] };
+  const rods = pushedUp.map(({ id, upwardLb }) => `${id} (${Number(upwardLb.toPrecision(3))} lb)`);
+  return {
+    missing: [
+      `a rating for upward force on ${rods.join(" and ")}. A load rating may not cover upward force, and spacing the rods more evenly avoids it`,
+    ],
+    information: pushedUp.map(({ id, upwardLb }) => ({
+      name: `Upward push on ${id}, which a load rating may not cover`,
+      value: upwardLb,
+      unit: "lb",
+    })),
+  };
 }
 
 /** The most heavily loaded rod, and the numbers that show how it was chosen. */

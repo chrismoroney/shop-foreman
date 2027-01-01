@@ -3,6 +3,7 @@ import {
   findHardware,
   prepareRods,
   readRodLength,
+  rodLengthName,
   rodAssumptions,
   type RodCheckInput,
 } from "./hardware";
@@ -17,7 +18,7 @@ export function checkRodTipBending(input: RodCheckInput): CheckResult {
     formula: `6 m / t^2 <= tension strength perpendicular to grain / ${safetyFactor}, where m = (w / b) c^2 / 2 per inch of length and c = b - r`,
     assumptions: [
       ...rodAssumptions,
-      "Rod length is measured from the back edge of the shelf. Any part of a rod inside the wall doesn't count.",
+      "Rod length means the length inside the shelf, measured from the shelf's back edge. Any part of a rod inside the wall doesn't count.",
       `The safety factor of ${safetyFactor} is a project judgment call, not a published limit.`,
     ],
   };
@@ -25,7 +26,7 @@ export function checkRodTipBending(input: RodCheckInput): CheckResult {
   // A rod that sticks out of the front is wrong whatever else is known, and
   // squaring a negative c would hide it. So compare the lengths instead.
   const found = findHardware(input);
-  const knownLengthIn = found.ok ? found.values.rodLengthIn?.value : undefined;
+  const knownLengthIn = found.ok ? found.values.rodLengthInsideShelfIn?.value : undefined;
   if (knownLengthIn !== undefined && knownLengthIn > depthIn) {
     return compare(
       { ...description, formula: "r <= b, so that the rods fit inside the shelf" },
@@ -35,18 +36,18 @@ export function checkRodTipBending(input: RodCheckInput): CheckResult {
         unit: "in",
         inputs: [
           { name: "Slab depth (b)", value: depthIn, unit: "in" },
-          { name: "Rod length (r)", value: knownLengthIn, unit: "in" },
+          { name: rodLengthName, value: knownLengthIn, unit: "in" },
         ],
         information: [],
-        suggestion: `The ${knownLengthIn} in rods are longer than the ${depthIn} in shelf depth. Use a deeper shelf or shorter rods.`,
+        suggestion: `The rods reach ${knownLengthIn} in from the shelf's back edge, past the ${depthIn} in shelf depth. Use a deeper shelf or shorter rods.`,
       },
     );
   }
 
   const prepared = prepareRods(input, "tensionPerpendicularPsi", readRodLength);
   if (!prepared.ok) return cannotVerify(description, prepared.missing, prepared.inputs);
-  const { statics, hardware: rodLengthIn } = prepared.values;
-  const pastTipIn = depthIn - rodLengthIn;
+  const { statics, hardware: rodLengthInsideShelfIn } = prepared.values;
+  const pastTipIn = depthIn - rodLengthInsideShelfIn;
   const momentPerInLb = ((statics.wLbPerIn / depthIn) * pastTipIn ** 2) / 2;
 
   return compare(description, {
@@ -61,6 +62,6 @@ export function checkRodTipBending(input: RodCheckInput): CheckResult {
     ],
     information: [],
     suggestion:
-      "Use longer rods that still fit inside the shelf, a thicker slab, a shallower shelf or a wood that is stronger across the grain.",
+      "Use rods that reach further into the shelf without going past its front edge, a thicker slab, a shallower shelf or a wood that is stronger across the grain.",
   });
 }

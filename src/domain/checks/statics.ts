@@ -182,3 +182,72 @@ export function rodLoads(layout: BeamLayout, wLbPerIn: number): RodLoad[] {
     };
   });
 }
+
+/**
+ * Upward forces smaller than this share of the total load count as zero. It only
+ * absorbs floating-point noise, which is thousands of times smaller, so that a
+ * rod carrying exactly nothing isn't reported as pushed up.
+ */
+const UPLIFT_NOISE = 1e-9;
+
+/** Rods the slab pushes upward, left to right, and how hard. */
+export function pushedUpRods(
+  layout: BeamLayout,
+  wLbPerIn: number,
+): { id: string; upwardLb: number }[] {
+  const supports = solveContinuousBeam(layout, wLbPerIn);
+  const totalLb = supports.reduce((total, { reactionLb }) => total + reactionLb, 0);
+  return supports
+    .filter(({ reactionLb }) => reactionLb < -UPLIFT_NOISE * totalLb)
+    .map(({ id, reactionLb }) => ({ id, upwardLb: -reactionLb }));
+}
+
+export interface EndMovement {
+  overhang: Overhang;
+  /** Moment at the end rod (M0). */
+  endMomentLbIn: number;
+  /** Moment at the next rod in (M1). */
+  nextMomentLbIn: number;
+  /** From the whole beam. Negative means the end rises, which a long span next to it can cause. */
+  fullBeamIn: number;
+  /** From the load on this overhang alone: w a^3 (4S + 3a) / (24 E I). */
+  overhangOnlyIn: number;
+}
+
+/**
+ * How far each shelf end moves, downward positive, with an even load over the
+ * whole shelf.
+ *
+ * Going inward from the end rod, the moment in the span next to it is
+ * M(z) = M0 (1 - z/S) + M1 z/S + w z (S - z) / 2. Integrating E I y'' = -M twice,
+ * with y = 0 at both rods, gives the slope at the end rod:
+ *
+ *   y'(0) = (M0 S / 3 + M1 S / 6 + w S^3 / 24) / (E I)
+ *
+ * The overhang continues that slope outward, so its end moves by -a y'(0), plus
+ * its own bending as a cantilever, w a^4 / (8 E I).
+ */
+export function endMovements(
+  layout: BeamLayout,
+  wLbPerIn: number,
+  stiffnessLbIn2: number,
+): [left: EndMovement, right: EndMovement] {
+  const supports = solveContinuousBeam(layout, wLbPerIn);
+  const at = (overhang: Overhang, end: Support, next: Support): EndMovement => {
+    const { lengthIn: a, neighborSpanIn: s } = overhang;
+    const [m0, m1] = [end.momentLbIn, next.momentLbIn];
+    const turn = -(m0 * s) / 3 - (m1 * s) / 6 - (wLbPerIn * s ** 3) / 24;
+    return {
+      overhang,
+      endMomentLbIn: m0,
+      nextMomentLbIn: m1,
+      fullBeamIn: ((wLbPerIn * a ** 4) / 8 + a * turn) / stiffnessLbIn2,
+      overhangOnlyIn: (wLbPerIn * a ** 3 * (4 * s + 3 * a)) / (24 * stiffnessLbIn2),
+    };
+  };
+  const [left, right] = layout.overhangs;
+  return [
+    at(left, supports[0]!, supports[1]!),
+    at(right, supports.at(-1)!, supports.at(-2)!),
+  ];
+}
