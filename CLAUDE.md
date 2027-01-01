@@ -11,6 +11,8 @@ In practice:
 - Every physical constant in `src/data` needs a source.
 - Model output is untrusted input: parse it with the Zod schemas before using it.
 
+The approved scope, check formulas, worked example and sourced values are in [docs/plan.md](docs/plan.md).
+
 ## Commands
 
 - `npm run dev`: app at http://localhost:3000
