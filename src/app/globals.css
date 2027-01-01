@@ -1,0 +1,32 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#faf8f4, #1b1a18);
+  --fg: light-dark(#23201b, #ece7de);
+  --muted: light-dark(#665f54, #a8a093);
+  --line: light-dark(#d9d2c5, #3d3933);
+  --warn-bg: light-dark(#fdf0cf, #3a2f14);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
