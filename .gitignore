@@ -1,0 +1,21 @@
+# dependencies
+node_modules/
+
+# build output
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# secrets: only the example file is ever committed
+.env*
+!.env.example
+
+# raw eval output (summaries are committed deliberately)
+evals/results/raw/
+
+# misc
+.DS_Store
+*.log
+.vercel/
