@@ -15,9 +15,11 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "demo": "node scripts/demo.mjs",
+    "try": "node --env-file-if-exists=.env.local scripts/try.mjs",
     "check": "npm run lint && npm run typecheck && npm test"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",

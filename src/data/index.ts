@@ -6,6 +6,7 @@ import { lumberDefaults, lumberStock } from "./stock";
 export * from "./constants";
 export * from "./hardware";
 export * from "./materials";
+export * from "./model-prices";
 export * from "./prices";
 export * from "./reference-loads";
 export * from "./stock";
