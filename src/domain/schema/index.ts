@@ -5,5 +5,6 @@ export * from "./constants";
 export * from "./design";
 export * from "./hardware";
 export * from "./material";
+export * from "./price";
 export * from "./reference-load";
 export * from "./stock";

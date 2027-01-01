@@ -4,7 +4,7 @@ Turns a plain-English woodworking idea into a build plan, then checks the plan w
 
 **The model proposes and code verifies.** The language model never does structural math, invents a load rating, or decides whether a design passes.
 
-> **Status: milestone 1 of 5.** The scaffold, data schemas, and wood and lumber data exist. So do the cut-list logic and every check except budget. The combined verdict, agent loop, full UI and evals do not yet.
+> **Status: milestone 2 of 5.** All 11 checks, the overall verdict, the cut list, the shopping list and the build steps exist, and the home page shows the results for one hand-written sample design. The agent loop, chat, 3D preview, approval and evals do not exist yet.
 
 The full scope, formulas and sourced values are in the [v1 plan](docs/plan.md).
 
@@ -18,6 +18,18 @@ npm run dev
 ```
 
 Then open http://localhost:3000. No API key is needed yet.
+
+## Demo
+
+```bash
+npm run demo
+```
+
+This prints the plan's worked example with its check results, shopping list and build steps, once with each of two rod diameters. The rod hardware in it is made up, so don't build from it.
+
+## Prices
+
+The project ships with no prices, so the budget check reports "can't verify" and names what is missing. To use it, edit [src/data/prices.ts](src/data/prices.ts) and give each price the date you checked it.
 
 ## Checks
 

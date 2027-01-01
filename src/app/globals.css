@@ -4,7 +4,12 @@
   --fg: light-dark(#23201b, #ece7de);
   --muted: light-dark(#665f54, #a8a093);
   --line: light-dark(#d9d2c5, #3d3933);
-  --warn-bg: light-dark(#fdf0cf, #3a2f14);
+  --pass: light-dark(#1d6b34, #86d79c);
+  --pass-bg: light-dark(#e1f2e5, #17311e);
+  --fail: light-dark(#a3221b, #ffa49c);
+  --fail-bg: light-dark(#fbe5e2, #421a17);
+  --unknown: light-dark(#7a5200, #f0c66b);
+  --unknown-bg: light-dark(#fdf0cf, #3a2f14);
 }
 
 * {

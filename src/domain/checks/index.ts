@@ -1,3 +1,4 @@
+export { checkBudget, type BudgetInput } from "./budget";
 export { checkFrontDroop } from "./front-droop";
 export type { RodCheckInput } from "./hardware";
 export { checkMountLoad } from "./mount-load";
