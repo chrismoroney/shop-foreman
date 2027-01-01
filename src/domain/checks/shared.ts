@@ -23,8 +23,9 @@ const woodProperties = {
   specificGravity: { name: "Specific gravity", unit: "" },
   modulusOfElasticityPsi: { name: "Modulus of elasticity (E)", unit: "psi" },
   modulusOfRupturePsi: { name: "Modulus of rupture", unit: "psi" },
+  tensionPerpendicularPsi: { name: "Tension strength perpendicular to grain", unit: "psi" },
 } as const;
-type WoodProperty = keyof typeof woodProperties;
+export type WoodProperty = keyof typeof woodProperties;
 
 export const slabAssumptions = [
   "The load is spread evenly along the shelf and centered front to back.",
@@ -33,7 +34,7 @@ export const slabAssumptions = [
   "The rods are level supports that don't give, and the wood removed for rod holes is ignored.",
 ];
 
-interface SlabStatics<P extends WoodProperty> {
+export interface SlabStatics<P extends WoodProperty> {
   wood: Record<P, number>;
   layout: BeamLayout;
   wLbPerIn: number;
@@ -45,7 +46,10 @@ type Prepared<P extends WoodProperty> =
   | { ok: true; statics: SlabStatics<P> }
   | { ok: false; missing: string[]; inputs: NamedNumber[] };
 
-/** Looks up what a slab check needs, or lists everything that is missing. */
+/**
+ * Looks up what a slab check needs, or lists everything that is missing. Every
+ * check needs the specific gravity, for the slab's own weight.
+ */
 export function prepareSlab<P extends WoodProperty>(
   { design, load, materials, constants }: SlabCheckInput,
   property: P,
@@ -67,7 +71,7 @@ export function prepareSlab<P extends WoodProperty>(
   } else if (!material) {
     missing.push(`wood data for material '${materialIds[0]}'`);
   } else {
-    for (const key of ["specificGravity", property] as const) {
+    for (const key of new Set<WoodProperty>(["specificGravity", property])) {
       const { name, unit } = woodProperties[key];
       const value = material[key]?.value;
       if (value === undefined) {

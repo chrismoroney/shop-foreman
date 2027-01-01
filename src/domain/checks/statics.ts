@@ -153,3 +153,32 @@ export function solveContinuousBeam(layout: BeamLayout, wLbPerIn: number): Suppo
 
   return rods.map((rod, i) => ({ ...rod, momentLbIn: moments[i]!, reactionLb: reactions[i]! }));
 }
+
+export interface RodLoad {
+  rod: RodPosition;
+  reactionLb: number;
+  tributaryLb: number;
+  /** The larger of the two, ignoring direction. */
+  loadLb: number;
+}
+
+/**
+ * Load on every rod, left to right, worked out two ways. The tributary share is
+ * the load on the slab nearest to the rod: half of each neighboring span, plus
+ * the whole overhang at an end rod.
+ */
+export function rodLoads(layout: BeamLayout, wLbPerIn: number): RodLoad[] {
+  const { rods, spans, overhangs } = layout;
+  const [left, right] = overhangs;
+  return solveContinuousBeam(layout, wLbPerIn).map(({ reactionLb }, i) => {
+    const toLeft = i === 0 ? left.lengthIn : spans[i - 1]!.lengthIn / 2;
+    const toRight = i === rods.length - 1 ? right.lengthIn : spans[i]!.lengthIn / 2;
+    const tributaryLb = wLbPerIn * (toLeft + toRight);
+    return {
+      rod: rods[i]!,
+      reactionLb,
+      tributaryLb,
+      loadLb: Math.max(Math.abs(reactionLb), tributaryLb),
+    };
+  });
+}
