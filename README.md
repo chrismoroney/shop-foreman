@@ -4,7 +4,7 @@ Turns a plain-English woodworking idea into a build plan, then checks the plan w
 
 **The model proposes and code verifies.** The language model never does structural math, invents a load rating, or decides whether a design passes.
 
-> **Status: milestone 2 of 5.** All 13 checks, the overall verdict, the cut list, the shopping list and the build steps exist, and the home page shows the results for one hand-written sample design. The agent loop, chat, 3D preview, approval and evals do not exist yet.
+> **Status: milestone 2 of 5.** All 13 checks, the overall verdict, the cut list, the shopping list and the build steps exist, and the home page shows the results for one hand-written sample design. Milestone 3 has started: code works out which questions are still open and verifies what a model extracts from a message, tested with a scripted stand-in for the model. None of that is on the page yet. The real model, the agent loop, chat, 3D preview, approval and evals do not exist yet.
 
 The full scope, formulas and sourced values are in the [v1 plan](docs/plan.md).
 
