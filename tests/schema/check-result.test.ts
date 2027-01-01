@@ -8,7 +8,14 @@ const common = {
   inputs: [{ name: "R", value: 62, unit: "lb" }],
   assumptions: [],
 };
-const pass = { ...common, status: "pass", actual: 62, limit: 100, unit: "lb" };
+const pass = {
+  ...common,
+  status: "pass",
+  actual: 62,
+  limit: 100,
+  unit: "lb",
+  information: [],
+};
 const fail = { ...pass, status: "fail", limit: 50, suggestion: "Add a rod on another stud." };
 const unknown = { ...common, status: "cannot_verify", missing: ["hardware load rating"] };
 

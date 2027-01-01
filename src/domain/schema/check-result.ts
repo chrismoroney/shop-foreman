@@ -15,14 +15,16 @@ export const CheckId = z.enum([
 ]);
 export type CheckId = z.infer<typeof CheckId>;
 
+const NamedNumbers = z.array(
+  z.strictObject({ name: z.string().min(1), value: z.number(), unit: z.string() }),
+);
+
 const common = {
   id: CheckId,
   label: z.string().min(1),
   formula: z.string().min(1),
   /** Every number that went in, so the UI can show the working. */
-  inputs: z.array(
-    z.strictObject({ name: z.string().min(1), value: z.number(), unit: z.string() }),
-  ),
+  inputs: NamedNumbers,
   assumptions: z.array(z.string().min(1)),
 };
 
@@ -32,6 +34,8 @@ const measured = {
   actual: z.number().nonnegative(),
   limit: z.number().nonnegative(),
   unit: z.string(),
+  /** Worth showing, but never part of the verdict, e.g. the long-term sag estimate. */
+  information: NamedNumbers,
 };
 
 /**
