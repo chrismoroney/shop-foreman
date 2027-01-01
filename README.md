@@ -4,7 +4,7 @@ Turns a plain-English woodworking idea into a build plan, then checks the plan w
 
 **The model proposes and code verifies.** The language model never does structural math, invents a load rating, or decides whether a design passes.
 
-> **Status: milestone 1 of 5.** The scaffold, data schemas, and wood and lumber data exist. So do the first three structural checks: sag, overhang sag and wood bending. The other checks, agent loop, full UI and evals do not yet.
+> **Status: milestone 1 of 5.** The scaffold, data schemas, and wood and lumber data exist. So do the cut-list logic and every check except budget. The combined verdict, agent loop, full UI and evals do not yet.
 
 The full scope, formulas and sourced values are in the [v1 plan](docs/plan.md).
 

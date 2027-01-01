@@ -6,5 +6,8 @@ export { checkOverhangSag } from "./overhang-sag";
 export { checkRodTipBending } from "./rod-tip-bending";
 export { checkSag } from "./sag";
 export type { SlabCheckInput } from "./shared";
+export { checkSlabAssembly, type SlabAssemblyInput } from "./slab-assembly";
 export * from "./statics";
+export { checkStockFit, type StockFitInput } from "./stock-fit";
+export { checkStudAlignment, type StudAlignmentInput } from "./stud-alignment";
 export { checkWoodBending } from "./wood-bending";
