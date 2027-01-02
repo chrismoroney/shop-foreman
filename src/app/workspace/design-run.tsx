@@ -1,12 +1,14 @@
 "use client";
 
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { MAX_ATTEMPTS } from "@/agent/design-loop";
 import type { MissingEssential } from "@/domain/intake";
 import { statusWords } from "@/format";
 import { fieldInfo } from "@/workspace/fields";
-import { describeEnding, isOutdated, type Session } from "@/workspace/session";
+import { approvable, describeEnding, isOutdated, type Session } from "@/workspace/session";
 import type { Workspace } from "@/workspace/store";
+import { ApprovalScreen } from "../approval/approval-screen";
+import { FinalPlanView } from "../approval/final-plan-view";
 import { RunResults } from "../results/run-results";
 import styles from "./workspace.module.css";
 
@@ -27,9 +29,12 @@ export function DesignRun({
   busy: boolean;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  const { run } = session;
+  /** Stays in place when the approval screen becomes the final plan, so that it can take the focus. */
+  const approval = useRef<HTMLDivElement>(null);
+  const { run, approved } = session;
+  const offer = useMemo(() => approvable(session), [session]);
   const going = run !== null && run.ending === null;
-  const ending = run?.ending ? describeEnding(run.ending, inDemo) : null;
+  const ending = run?.ending ? describeEnding(run.ending, inDemo, approved !== null) : null;
 
   const start = () => {
     if (busy) return;
@@ -40,6 +45,12 @@ export function DesignRun({
   const cancel = () => {
     heading.current?.focus();
     workspace.cancel();
+  };
+
+  const approve = async (hash: string): Promise<string | null> => {
+    const problem = await workspace.approve(hash);
+    if (problem === null) approval.current?.focus();
+    return problem;
   };
 
   const finished = run?.attempts.at(-1);
@@ -107,10 +118,15 @@ export function DesignRun({
               <strong>{ending.title}</strong>
             </p>
             <p>{ending.text}</p>
+            {offer && (
+              <p>
+                <a href="#approval">{approved ? "Go to the final plan" : "Go to the approval"}</a>
+              </p>
+            )}
             {isOutdated(session) && (
               <p>
                 <strong>You have changed the brief since.</strong> These results are for the older
-                one.
+                one and can&apos;t be approved. Design it again first.
               </p>
             )}
             <p>Results are estimates, not engineering certification.</p>
@@ -121,6 +137,21 @@ export function DesignRun({
       {run && run.attempts.length > 0 && (
         // A new run has no attempts at first, so this starts over with it.
         <RunResults run={run} inDemo={inDemo} />
+      )}
+
+      {offer && (
+        <div id="approval" ref={approval} tabIndex={-1}>
+          {approved ? (
+            <FinalPlanView plan={approved} inDemo={inDemo} />
+          ) : (
+            <ApprovalScreen
+              offer={offer}
+              approve={approve}
+              busy={busy}
+              inDemo={inDemo}
+            />
+          )}
+        </div>
       )}
     </section>
   );

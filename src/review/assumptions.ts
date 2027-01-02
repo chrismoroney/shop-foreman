@@ -1,5 +1,16 @@
 import type { CheckResult } from "@/domain/schema";
 
+/**
+ * The list in docs/plan.md, "Assumptions to show in the UI". The last one there,
+ * that results are estimates, is shown on its own.
+ */
+export const standingAssumptions: readonly string[] = [
+  "The load is spread evenly along the shelf and centered front to back.",
+  "Rods are rigidly fixed at the wall.",
+  "Wood is clear and straight-grained. Knots reduce real strength.",
+  "Hardware is installed as its maker specifies, into solid studs.",
+];
+
 export interface Assumption {
   text: string;
   /** Labels of the checks that rely on it. */

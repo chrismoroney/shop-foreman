@@ -103,6 +103,17 @@ function hardwareItems({ design, hardware, prices }: ShoppingListInput): PricedI
   });
 }
 
+/** Null unless every price and quantity is known, because a partial total looks cheaper than it is. */
+export function totalUsd({ priced }: Pick<ShoppingList, "priced">): number | null {
+  let total = 0;
+  for (const { quantity, price, missing } of priced) {
+    if (!price || missing.length > 0) return null;
+    total += quantity * price.amountUsd;
+  }
+  // Prices are in whole cents, so this only removes floating-point noise.
+  return Math.round(total * 100) / 100;
+}
+
 /** What to buy. The budget check adds up this same list, so the two can't disagree. */
 export function makeShoppingList(input: ShoppingListInput): ShoppingList {
   return {

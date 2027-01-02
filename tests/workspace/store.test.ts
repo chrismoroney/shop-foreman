@@ -24,6 +24,7 @@ function memoryStorage() {
 const unused: Backend = {
   readMessage: () => Promise.reject(new Error("unused")),
   design: () => Promise.reject(new Error("unused")),
+  finalPlan: () => Promise.reject(new Error("unused")),
 };
 const open = (server: Partial<Backend> = {}, storage = memoryStorage()) => {
   const workspace = createWorkspace({

@@ -4,7 +4,7 @@ Turns a plain-English woodworking idea into a build plan, then checks the plan w
 
 **The model proposes and code verifies.** The language model never does structural math, invents a load rating, or decides whether a design passes.
 
-> **Status: milestone 4 of 5 in progress.** The home page has a chat next to an editable brief, and shows each design attempt with its check results, a 3D preview and what changed since another attempt. Code picks the questions, verifies what a model extracts, and checks every design. Everything that involves a model is tested only with stand-ins: **the real Claude API has not been tried yet**. Approval and evals do not exist yet.
+> **Status: milestone 4 of 5 in progress.** The home page has a chat next to an editable brief, and shows each design attempt with its check results, a 3D preview and what changed since another attempt. A design that passes can be approved, and the server then checks it again and writes the final plan. Code picks the questions, verifies what a model extracts, and checks every design. Everything that involves a model is tested only with stand-ins: **the real Claude API has not been tried yet**. Evals do not exist yet.
 
 The full scope, formulas and sourced values are in the [v1 plan](docs/plan.md).
 
@@ -17,7 +17,7 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:3000. Without an API key you can fill in the brief, or choose **Try the demo**. The demo runs in the browser with scripted model replies for one example shelf, which fails first and then passes. Its checks are real and its hardware is made up, so don't build from it.
+Then open http://localhost:3000. Without an API key you can fill in the brief, or choose **Try the demo**. The demo uses scripted model replies for one example shelf, which fails first and then passes. Its checks are real and its hardware is made up, so don't build from it.
 
 The page keeps its state in the browser tab. A refresh brings it back, and closing the tab clears it. A design run that was going is marked as interrupted and isn't started again.
 
@@ -30,6 +30,12 @@ Pick an attempt to see its verdict, each check, and the preview of that design. 
 ### 3D preview
 
 The preview draws the chosen design from its own data: the boards and their grain, the rods at their real positions and sizes, and the stud centers on the wall. Parts and rods in a failed check are red and labeled. A rod whose size is unknown is drawn as a broken line, and the page says so. You can turn and zoom it with the mouse, touch or the buttons. Without WebGL 2 the page describes the design in words instead.
+
+### Approval and the final plan
+
+A design that passes gets an approval screen below its results. It states the revision, size, hardware, load and assumptions. Nothing is approved until you press the button.
+
+The server then runs every check again on exactly that revision, and refuses if anything differs or doesn't pass. Otherwise it writes the shopping list, a cut list with a diagram of each board, and the build steps. No model is involved, and no API key is needed. Changing the brief or running the design again cancels the approval. **Print this plan** prints only the plan.
 
 ### Claude API key
 
@@ -53,12 +59,13 @@ Costs use the list prices in [src/data/model-prices.ts](src/data/model-prices.ts
 
 ## API routes
 
-Both take JSON by `POST` and reply with one JSON object per line as the work progresses.
+All take JSON by `POST`. The first two reply with one JSON object per line as the work progresses.
 
 | Route | Body | Result |
 |---|---|---|
 | `/api/brief` | `message`, `draft`, `asked` | the updated draft and the questions still open |
 | `/api/design` | `draft` | each design attempt with its check results, then the outcome |
+| `/api/plan` | `brief`, `hardware`, `design`, `hash` | the final plan, or why it was refused. Calls no model |
 
 ## Demo in the terminal
 

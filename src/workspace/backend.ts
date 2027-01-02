@@ -1,4 +1,5 @@
 import type { RejectedClaim } from "@/agent/verify-extraction";
+import type { FinalPlan, PlanRequest } from "@/approval/final-plan";
 import type { DraftBrief, MissingEssential } from "@/domain/intake";
 import type { RunAttempt, RunEnding } from "./session";
 
@@ -11,6 +12,8 @@ export interface Backend {
     onProgress: (progress: DesignProgress) => void,
     signal: AbortSignal,
   ): Promise<RunEnding>;
+  /** Has the server check an approved revision again and write its final plan. Free: no model is involved. */
+  finalPlan(request: PlanRequest, signal: AbortSignal): Promise<FinalPlanResult>;
 }
 
 export interface ReadMessageInput {
@@ -21,6 +24,11 @@ export interface ReadMessageInput {
 
 export type ReadMessageResult =
   | { ok: true; draft: DraftBrief; rejected: RejectedClaim[] }
+  /** In plain words. */
+  | { ok: false; message: string };
+
+export type FinalPlanResult =
+  | { ok: true; plan: FinalPlan }
   /** In plain words. */
   | { ok: false; message: string };
 

@@ -14,10 +14,20 @@ import {
 import type { ReferenceLoad } from "@/domain/schema";
 import type { Backend } from "./backend";
 import { clearedByEdit, describeReply } from "./fields";
-import { emptySession, nextQuestion, Session, type Run, type RunEnding } from "./session";
+import {
+  approvable,
+  dropStaleApproval,
+  emptySession,
+  nextQuestion,
+  Session,
+  type Run,
+  type RunEnding,
+} from "./session";
 
 /** Change the number if the saved shape changes. Older saves are then ignored. */
-const STORAGE_KEY = "shop-foreman.workspace.2";
+const STORAGE_KEY = "shop-foreman.workspace.3";
+const APPROVAL_CANCELED =
+  "The brief changed, so your approval is canceled and the final plan is gone.";
 const UNEXPECTED = "Something went wrong on this page.";
 
 const Saved = z.strictObject({
@@ -28,7 +38,7 @@ const Saved = z.strictObject({
 
 export interface WorkspaceState extends z.infer<typeof Saved> {
   /** What is being waited for. The brief can't change in the meantime. */
-  task: { kind: "message"; message: string } | { kind: "design" } | null;
+  task: { kind: "message"; message: string } | { kind: "design" } | { kind: "approval" } | null;
   /** Why the last message wasn't read, in plain words. */
   chatError: string | null;
   /** Something the user should know about their last edit. */
@@ -71,7 +81,8 @@ export function restore(storage: Store | null): WorkspaceState {
     const saved = Saved.safeParse(JSON.parse(storage?.getItem(STORAGE_KEY) ?? "null"));
     if (!saved.success) return initialState;
     const { own, demo } = saved.data;
-    return { ...initialState, own: interrupted(own), demo: demo && interrupted(demo) };
+    const reopen = (session: Session) => dropStaleApproval(interrupted(session));
+    return { ...initialState, own: reopen(own), demo: demo && reopen(demo) };
   } catch {
     return initialState;
   }
@@ -102,9 +113,13 @@ export function createWorkspace({ storage, server, demo }: WorkspaceOptions) {
     for (const listener of listeners) listener();
   }
 
+  /** Every change to a session goes through here, so none can leave an old approval standing. */
   function updateSession(change: Partial<Session>, more: Partial<WorkspaceState> = {}): void {
-    const session = { ...activeSession(state), ...change };
-    update({ ...more, ...(state.demo ? { demo: session } : { own: session }) });
+    const before = activeSession(state);
+    const session = dropStaleApproval({ ...before, ...change });
+    const canceled = before.approved && !session.approved && !change.run;
+    const notice = canceled ? { notice: [APPROVAL_CANCELED, more.notice ?? ""].join(" ").trim() } : {};
+    update({ ...more, ...notice, ...(state.demo ? { demo: session } : { own: session }) });
   }
 
   const updateRun = (change: Partial<Run>, more?: Partial<WorkspaceState>): void => {
@@ -207,6 +222,29 @@ export function createWorkspace({ storage, server, demo }: WorkspaceOptions) {
       if (running !== controller) return;
       running = null;
       updateRun({ current: null, ending }, { task: null });
+    },
+
+    /**
+     * Approves the revision that the screen showed, by its hash, and asks the
+     * server for the final plan. Returns what went wrong in plain words, or null.
+     */
+    async approve(hash: string): Promise<string | null> {
+      const now = approvable(activeSession(state));
+      if (state.task || !now) return "There is no design to approve right now.";
+      const controller = new AbortController();
+      running = controller;
+      update({ task: { kind: "approval" }, notice: null });
+      const result = await backend()
+        .finalPlan({ ...now.revision, hash }, controller.signal)
+        .catch(() => ({ ok: false as const, message: UNEXPECTED }));
+      if (running !== controller) return null;
+      running = null;
+      if (!result.ok) {
+        update({ task: null });
+        return result.message;
+      }
+      updateSession({ approved: result.plan }, { task: null });
+      return activeSession(state).approved ? null : "The server's plan is for another design.";
     },
 
     cancel,
