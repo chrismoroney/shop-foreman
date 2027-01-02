@@ -1,6 +1,6 @@
 import type { MissingEssential } from "@/domain/intake";
 import type {
-  CheckResult,
+  CheckId,
   Design,
   Hardware,
   LumberStock,
@@ -38,8 +38,36 @@ export interface ProposeDesignRequest {
   /** The only woods and boards a design may use. */
   materials: readonly WoodMaterial[];
   stock: readonly LumberStock[];
-  /** Null for a first proposal. Otherwise the design to revise and its check results. */
-  revise: { design: Design; results: readonly CheckResult[] } | null;
+  /** Null for a first proposal. */
+  revise: RevisionRequest | null;
+}
+
+export interface RevisionRequest {
+  /** The latest design that could be read, or null if none could. */
+  design: Design | null;
+  /** What was wrong with the latest reply, and with the design above. Never empty. */
+  problems: RevisionProblem[];
+}
+
+/** Why a proposal was turned down, in fields and not prose. See docs/decisions/0006. */
+export type RevisionProblem =
+  /** The latest reply didn't match the schema, so it was never checked. */
+  | ({ kind: "invalid_output" } & SchemaIssue)
+  | {
+      kind: "check_failed";
+      checkId: CheckId;
+      actual: number;
+      limit: number;
+      unit: string;
+      suggestion: string;
+    }
+  /** A check couldn't be calculated because of the design. Lists only what a new design can fix. */
+  | { kind: "check_unverified"; checkId: CheckId; missing: string[] };
+
+export interface SchemaIssue {
+  /** For example "parts.0.grain". Empty for the reply as a whole. */
+  path: string;
+  message: string;
 }
 
 export interface TokenUsage {
@@ -74,6 +102,8 @@ export interface ProviderFailure {
   reason: FailureReason;
   /** For logs and for telling the model what to fix. Must not contain secrets. */
   detail: string;
+  /** For invalid_output, one entry per thing the schema rejected. */
+  issues?: SchemaIssue[];
 }
 
 /**
