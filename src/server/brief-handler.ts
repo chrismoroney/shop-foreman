@@ -1,14 +1,12 @@
 import { z } from "zod";
 import { describeFailure } from "@/agent/describe-problems";
-import { extractBrief } from "@/agent/extract-brief";
+import { extractBrief, MAX_MESSAGE_CHARS } from "@/agent/extract-brief";
 import { totalCostUsd } from "@/agent/model-cost";
 import type { CallReport, FailureReason } from "@/agent/provider";
 import type { RejectedClaim } from "@/agent/verify-extraction";
 import { DraftBrief, DraftField, missingEssentials, type MissingEssential } from "@/domain/intake";
 import { connectClaude, type Connection } from "./claude";
 import { errorResponse, logFailure, readInput, streamEvents } from "./http";
-
-export const MAX_MESSAGE_CHARS = 4_000;
 
 const BriefInput = z.strictObject({
   message: z.string().trim().min(1).max(MAX_MESSAGE_CHARS),

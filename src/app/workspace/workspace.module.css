@@ -1,0 +1,308 @@
+.columns {
+  display: grid;
+  gap: 2rem;
+  /* Lets long words wrap instead of widening the page on a phone. */
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.columns h2,
+.design h2 {
+  margin: 1.5rem 0 0.5rem;
+}
+
+.columns label {
+  display: block;
+  font-weight: 600;
+}
+
+.columns input[type="text"],
+.columns select,
+.columns textarea {
+  width: 100%;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--muted);
+  border-radius: 0.375rem;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+
+.columns textarea {
+  resize: vertical;
+}
+
+.columns input[aria-invalid="true"] {
+  border: 2px solid var(--fail);
+}
+
+.columns button,
+.design button,
+.banner button,
+.startOver {
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--muted);
+  border-radius: 0.375rem;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+.columns button.primary,
+.design button.primary,
+.banner button.primary {
+  border-color: var(--fg);
+  background: var(--fg);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.columns button[aria-disabled="true"],
+.design button[aria-disabled="true"],
+.columns fieldset:disabled button {
+  border: 1px dashed var(--muted);
+  background: var(--bg);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.actions input[type="text"] {
+  flex: 1 1 8rem;
+  width: auto;
+}
+
+.banner {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--unknown);
+  border-radius: 0.5rem;
+  background: var(--unknown-bg);
+  color: var(--unknown);
+}
+
+.banner p {
+  margin: 0 0 0.5rem;
+}
+
+.log {
+  max-height: 32rem;
+  padding: 0.75rem;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.log ol {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.log li {
+  position: relative;
+  max-width: 90%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.log p {
+  margin: 0.25rem 0;
+}
+
+.fromApp {
+  align-self: flex-start;
+}
+
+.log .fromUser {
+  align-self: flex-end;
+  border-color: var(--muted);
+}
+
+.chat form {
+  margin-top: 1rem;
+}
+
+.example {
+  padding: 0.5rem 0.75rem;
+  border: 1px dashed var(--muted);
+  border-radius: 0.375rem;
+}
+
+.example span,
+.unit {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.hint,
+.source,
+.open {
+  margin: 0.25rem 0;
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.hint,
+.source {
+  color: var(--muted);
+}
+
+.open {
+  color: var(--unknown);
+}
+
+.error {
+  margin: 0.25rem 0;
+  color: var(--fail);
+}
+
+.columns fieldset {
+  min-width: 0;
+  margin: 0 0 1.5rem;
+  padding: 0.5rem 1rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.columns fieldset.form {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.columns legend {
+  padding: 0 0.375rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.field {
+  margin: 0.75rem 0 1.25rem;
+}
+
+.columns label.check {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: 2rem;
+  font-weight: 400;
+}
+
+.check input {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+}
+
+.checks {
+  display: grid;
+  gap: 0 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+}
+
+.offer {
+  margin-bottom: 1rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px dashed var(--muted);
+  border-radius: 0.375rem;
+}
+
+.offer p {
+  margin: 0.25rem 0;
+}
+
+.madeUp {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.375rem;
+  background: var(--unknown-bg);
+  color: var(--unknown);
+}
+
+.ending {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+}
+
+.ending p {
+  margin: 0.25rem 0;
+}
+
+.plain {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attempt {
+  margin: 1rem 0;
+  padding: 0.25rem 1rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.attempt summary {
+  padding: 0.5rem 0;
+  cursor: pointer;
+}
+
+/* Color only repeats what the words already say. */
+.pass {
+  color: var(--pass);
+  background: var(--pass-bg);
+}
+
+.fail {
+  color: var(--fail);
+  background: var(--fail-bg);
+}
+
+.cannot_verify {
+  color: var(--unknown);
+  background: var(--unknown-bg);
+}
+
+.attempt h3 span {
+  padding: 0.125rem 0.625rem;
+  border-radius: 1rem;
+}
+
+/* For screen readers only. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (min-width: 60rem) {
+  .columns {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    align-items: start;
+  }
+
+  .chat {
+    position: sticky;
+    top: 0;
+  }
+
+  .log {
+    max-height: min(32rem, 50vh);
+  }
+}

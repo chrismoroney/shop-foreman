@@ -1,21 +1,12 @@
 .main {
-  max-width: 44rem;
+  max-width: 72rem;
   margin: 0 auto;
-  padding: 3rem 1.25rem;
+  padding: 2rem 1rem;
 }
 
 .lede {
   color: var(--muted);
   font-size: 1.25rem;
-}
-
-.verdict {
-  padding: 0.75rem 1rem;
-  border-radius: 0.5rem;
-}
-
-.verdict p {
-  margin: 0.25rem 0;
 }
 
 /* Color only repeats what the words already say. */
@@ -32,12 +23,6 @@
 .cannot_verify {
   color: var(--unknown);
   background: var(--unknown-bg);
-}
-
-.cards {
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .card {
@@ -110,10 +95,6 @@
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
-}
-
-.scroll {
-  overflow-x: auto;
 }
 
 .footer {
