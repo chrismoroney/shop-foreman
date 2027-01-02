@@ -1,0 +1,96 @@
+.preview {
+  min-width: 0;
+  margin: 1rem 0;
+  padding: 0.25rem 1rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.preview summary {
+  padding: 0.5rem 0;
+  cursor: pointer;
+}
+
+.frame {
+  position: relative;
+  height: clamp(16rem, 40vw, 20rem);
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+}
+
+p.frame {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+/* Lets drags through to the drawing below. */
+.labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.labels span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0 0.25rem;
+  border-radius: 0.25rem;
+  background: var(--bg);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+/* Color only repeats what the words already say. */
+.labels .fail,
+.failures {
+  color: var(--fail);
+  background: var(--fail-bg);
+}
+
+.labels .fail {
+  font-weight: 600;
+}
+
+.labels .unknown,
+.warnings {
+  color: var(--unknown);
+  background: var(--unknown-bg);
+}
+
+.failures,
+.warnings {
+  margin: 0.75rem 0;
+  padding: 0.5rem 0.75rem 0.5rem 1.75rem;
+  border-radius: 0.375rem;
+}
+
+.hint {
+  margin: 0.5rem 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.toggle {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.toggle input {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+}

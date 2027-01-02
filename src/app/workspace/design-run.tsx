@@ -16,6 +16,7 @@ import {
 } from "@/workspace/session";
 import type { Workspace } from "@/workspace/store";
 import { CheckCard } from "../check-card";
+import { DesignPreview } from "../preview/design-preview";
 import styles from "./workspace.module.css";
 
 function Attempt({ attempt }: { attempt: RunAttempt }) {
@@ -103,6 +104,8 @@ export function DesignRun({
   };
 
   const finished = run?.attempts.at(-1);
+  // The newest reply that was a design. One that wasn't leaves nothing to draw.
+  const drawable = run?.attempts.findLast((attempt) => attempt.status === "checked");
   const progress = going
     ? run.current
       ? `Working on attempt ${run.current.attempt} of up to ${run.current.maxAttempts}.`
@@ -186,11 +189,14 @@ export function DesignRun({
       </div>
 
       {run && run.attempts.length > 0 && (
-        <ol className={styles.plain}>
-          {run.attempts.map((attempt) => (
-            <Attempt key={attempt.attempt} attempt={attempt} />
-          ))}
-        </ol>
+        <div className={styles.results}>
+          {drawable && <DesignPreview draft={run.draft} attempt={drawable} />}
+          <ol className={styles.plain}>
+            {run.attempts.map((attempt) => (
+              <Attempt key={attempt.attempt} attempt={attempt} />
+            ))}
+          </ol>
+        </div>
       )}
     </section>
   );
