@@ -1,6 +1,6 @@
 import { countPieces, MAX_PIECES, packParts } from "../cutlist";
 import type { CheckResult, Design, LumberDefaults, ProjectBrief, Tool } from "../schema";
-import { makeShoppingList, type ShoppingListInput } from "../shopping-list";
+import { makeShoppingList, totalUsd, type ShoppingListInput } from "../shopping-list";
 import { cannotVerify, compare, fromBrief, type Description, type NamedNumber } from "./shared";
 
 export interface BudgetInput extends Omit<ShoppingListInput, "design" | "cutList"> {
@@ -9,9 +9,6 @@ export interface BudgetInput extends Omit<ShoppingListInput, "design" | "cutList
   tools: readonly Tool[];
   budgetUsd: ProjectBrief["budgetUsd"];
 }
-
-/** Prices are in whole cents, so this only removes floating-point noise. */
-const roundCents = (usd: number): number => Math.round(usd * 100) / 100;
 
 /** A partial total is never compared with the budget, because it would look cheaper than it is. */
 export function checkBudget(input: BudgetInput): CheckResult {
@@ -43,8 +40,8 @@ export function checkBudget(input: BudgetInput): CheckResult {
     missing.push(`boards for every part (no board fits ${unfitIds.join(", ")})`);
   }
 
-  let totalUsd = 0;
-  for (const item of makeShoppingList({ ...input, cutList }).priced) {
+  const shoppingList = makeShoppingList({ ...input, cutList });
+  for (const item of shoppingList.priced) {
     missing.push(...item.missing);
     inputs.push({ name: `Quantity, ${item.name}`, value: item.quantity, unit: item.unit });
     if (item.price) {
@@ -55,13 +52,15 @@ export function checkBudget(input: BudgetInput): CheckResult {
         unit: "USD",
         source: { kind: "user", note: `Entered in the price file, checked on ${checkedOn}` },
       });
-      totalUsd += item.quantity * amountUsd;
     }
   }
 
-  if (missing.length > 0 || budgetUsd === null) return cannotVerify(description, missing, inputs);
+  const total = totalUsd(shoppingList);
+  if (missing.length > 0 || budgetUsd === null || total === null) {
+    return cannotVerify(description, missing, inputs);
+  }
   return compare(description, {
-    actual: roundCents(totalUsd),
+    actual: total,
     limit: budgetUsd,
     unit: "USD",
     inputs,

@@ -5,6 +5,7 @@ import { checkData } from "@/data";
 import { exampleDesign, exampleMessages } from "@/demo/example-chat";
 import { finishBrief } from "@/domain/intake";
 import type { Backend } from "./backend";
+import { serverBackend } from "./server-backend";
 
 /** Resolves early if canceled. The caller looks at the signal. */
 const pause = (ms: number, signal: AbortSignal | undefined): Promise<void> =>
@@ -37,10 +38,18 @@ function scriptedModel(pauseMs: number): ModelProvider {
   };
 }
 
-/** Runs in the browser without a key or a network. Everything but the model is the real code. */
-export function demoBackend(pauseMs = 900): Backend {
+/**
+ * Needs no key. Everything but the model is the real code. It runs in the
+ * browser, except that only the server can write a final plan, also for the demo.
+ */
+export function demoBackend(
+  pauseMs = 900,
+  { finalPlan }: Pick<Backend, "finalPlan"> = serverBackend(),
+): Backend {
   const provider = scriptedModel(pauseMs);
   return {
+    finalPlan,
+
     async readMessage(input, signal) {
       const outcome = await extractBrief(provider, input, { signal });
       return outcome.ok

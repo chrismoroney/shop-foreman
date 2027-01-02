@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { RejectionReason } from "@/agent/verify-extraction";
+import { FinalPlan } from "@/approval/final-plan";
 import { DraftBrief, DraftField } from "@/domain/intake";
 import type { Backend } from "./backend";
 import { isRejectionReason } from "./fields";
@@ -32,6 +33,8 @@ const BriefEvent = z.discriminatedUnion("type", [
     failure: z.object({ message: z.string() }).nullable(),
   }),
 ]);
+
+const PlanReply = z.object({ plan: FinalPlan });
 
 const DesignEvent = z.discriminatedUnion("type", [
   ErrorEvent,
@@ -81,13 +84,13 @@ function parseJson(text: string): unknown {
   }
 }
 
-/** Sends JSON and yields the events that come back. Throws a BackendError for anything else. */
-async function* request<T>(
-  path: string,
-  input: object,
-  schema: z.ZodType<T>,
-  { signal, fetch }: { signal: AbortSignal; fetch: typeof globalThis.fetch },
-): AsyncGenerator<T> {
+interface RequestOptions {
+  signal: AbortSignal;
+  fetch: typeof globalThis.fetch;
+}
+
+/** Sends JSON. Throws a BackendError unless the server accepts it. */
+async function post(path: string, input: object, { signal, fetch }: RequestOptions): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(path, {
@@ -99,12 +102,21 @@ async function* request<T>(
   } catch {
     throw new BackendError(UNREACHABLE);
   }
-  if (!response.ok) {
-    const body = ErrorBody.safeParse(parseJson(await response.text().catch(() => "")));
-    throw new BackendError(
-      body.success ? body.data.error.message : "The app's server had a problem.",
-    );
-  }
+  if (response.ok) return response;
+  const body = ErrorBody.safeParse(parseJson(await response.text().catch(() => "")));
+  throw new BackendError(
+    body.success ? body.data.error.message : "The app's server had a problem.",
+  );
+}
+
+/** Yields the events that come back. Throws a BackendError for anything else. */
+async function* request<T>(
+  path: string,
+  input: object,
+  schema: z.ZodType<T>,
+  options: RequestOptions,
+): AsyncGenerator<T> {
+  const response = await post(path, input, options);
   if (!response.body) throw new BackendError(LOST);
   for await (const line of readLines(response.body)) {
     const event = schema.safeParse(parseJson(line));
@@ -152,6 +164,22 @@ export function serverBackend(
         return { status: "failed", message: LOST };
       } catch (error) {
         if (error instanceof BackendError) return { status: "failed", message: error.message };
+        throw error;
+      }
+    },
+
+    async finalPlan(input, signal) {
+      try {
+        const response = await post("/api/plan", input, { signal, fetch });
+        const text = await response.text().catch(() => {
+          throw new BackendError(LOST);
+        });
+        const reply = PlanReply.safeParse(parseJson(text));
+        return reply.success
+          ? { ok: true, plan: reply.data.plan }
+          : { ok: false, message: UNREADABLE };
+      } catch (error) {
+        if (error instanceof BackendError) return { ok: false, message: error.message };
         throw error;
       }
     },

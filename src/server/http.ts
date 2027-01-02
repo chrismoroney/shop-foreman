@@ -9,7 +9,10 @@ export type ErrorCode =
   | "unsupported_media_type"
   | "too_large"
   | "invalid_request"
-  | "incomplete_brief";
+  | "incomplete_brief"
+  | "revision_changed"
+  | "unknown_source"
+  | "not_a_pass";
 
 export function errorResponse(
   status: number,

@@ -1,17 +1,10 @@
+import { standingAssumptions } from "@/review/assumptions";
 import { connectClaude } from "@/server/claude";
 import styles from "./page.module.css";
 import { Workspace } from "./workspace/workspace";
 
 /** Whether there is an API key is decided when the app runs, not when it is built. */
 export const dynamic = "force-dynamic";
-
-/** The list in docs/plan.md, "Assumptions to show in the UI". The last one is under the title and in the footer. */
-const assumptions = [
-  "The load is spread evenly along the shelf and centered front to back.",
-  "Rods are rigidly fixed at the wall.",
-  "Wood is clear and straight-grained. Knots reduce real strength.",
-  "Hardware is installed as its maker specifies, into solid studs.",
-];
 
 export default function Home() {
   const connection = connectClaude();
@@ -33,7 +26,7 @@ export default function Home() {
       <section>
         <h2>Assumptions behind every result</h2>
         <ul>
-          {assumptions.map((item) => (
+          {standingAssumptions.map((item) => (
             <li key={item}>{item}</li>
           ))}
         </ul>

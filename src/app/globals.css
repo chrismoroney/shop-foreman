@@ -31,3 +31,17 @@ a {
   outline: 3px solid var(--fg);
   outline-offset: 2px;
 }
+
+/* With a final plan on the page, only the plan is printed. */
+@media print {
+  :root {
+    color-scheme: light;
+    --bg: #fff;
+  }
+
+  body:has([data-final-plan])
+    :not(:has([data-final-plan]), [data-final-plan], [data-final-plan] *),
+  [data-final-plan] button {
+    display: none;
+  }
+}

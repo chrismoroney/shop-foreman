@@ -9,9 +9,9 @@ export interface BuildStep {
   details: string[];
 }
 
-const inches = (value: number): string => `${roundLengthIn(value)} in`;
+export const inches = (value: number): string => `${roundLengthIn(value)} in`;
 
-function pieceName({ partId, copy }: PieceRef, parts: readonly Part[]): string {
+export function pieceName({ partId, copy }: PieceRef, parts: readonly Part[]): string {
   const quantity = parts.find(({ id }) => id === partId)?.quantity ?? 1;
   return quantity > 1 ? `${partId} (${copy} of ${quantity})` : partId;
 }

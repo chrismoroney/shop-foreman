@@ -2,7 +2,10 @@ import { z } from "zod";
 import { describeIssues } from "@/agent/describe-problems";
 import { woodMaterials } from "@/data/materials";
 import { lumberStock } from "@/data/stock";
-import { DraftBrief, emptyDraft, missingEssentials, type MissingEssential } from "@/domain/intake";
+import { canonicalJson } from "@/approval/canonical-json";
+import { FinalPlan } from "@/approval/final-plan";
+import type { Revision } from "@/approval/revision";
+import { DraftBrief, emptyDraft, finishBrief, missingEssentials, type MissingEssential } from "@/domain/intake";
 import { CheckId, CheckResult, Design } from "@/domain/schema";
 
 /** What the browser keeps for one brief. All of it is parsed again when it is read back. */
@@ -59,10 +62,12 @@ export const Session = z.strictObject({
   /** What is in the message box. It stays there until the message has been read. */
   composer: z.string(),
   run: Run.nullable(),
+  /** The server's plan for the approved revision. Null if nothing is approved. */
+  approved: FinalPlan.nullable(),
 });
 export type Session = z.infer<typeof Session>;
 
-export const emptySession: Session = { draft: emptyDraft, log: [], composer: "", run: null };
+export const emptySession: Session = { draft: emptyDraft, log: [], composer: "", run: null, approved: null };
 
 const INTRO =
   "Describe the floating shelf you want in your own words. Sizes, what it will hold, where the studs are and which hardware you have are all useful.";
@@ -85,6 +90,39 @@ export function nextQuestion({ draft, log }: Session): {
 export const isOutdated = ({ draft, run }: Session): boolean =>
   run !== null && JSON.stringify(draft) !== JSON.stringify(run.draft);
 
+export interface Approvable {
+  attempt: number;
+  revision: Revision;
+  results: CheckResult[];
+}
+
+/**
+ * The revision that can be approved now: the run is over, this attempt passed
+ * and the brief is still the one it was for. Null if there is none. This only
+ * decides what the page offers. The server decides again for itself.
+ */
+export function approvable(session: Session): Approvable | null {
+  const { run, draft } = session;
+  if (!run?.ending || isOutdated(session)) return null;
+  const passed = run.attempts.findLast(
+    (attempt) => attempt.status === "checked" && attempt.verdict.status === "pass",
+  );
+  const finished = finishBrief(draft);
+  if (passed?.status !== "checked" || !finished.ok) return null;
+  const { brief, hardware } = finished;
+  const { attempt, design, results } = passed;
+  return { attempt, revision: { brief, hardware, design }, results };
+}
+
+/** Takes the approval away unless it is for exactly the brief, hardware and design that are there now. */
+export function dropStaleApproval(session: Session): Session {
+  if (!session.approved) return session;
+  const now = approvable(session);
+  const holds =
+    now !== null && canonicalJson(now.revision) === canonicalJson(session.approved.revision);
+  return holds ? session : { ...session, approved: null };
+}
+
 /** One or two lines about the design an attempt produced. */
 export function describeDesign({ slab, parts, mountingPoints }: Design): string[] {
   const boards = parts.map(({ quantity, materialId, stockId }) => {
@@ -106,14 +144,18 @@ export const describeInvalid = (attempt: Extract<RunAttempt, { status: "invalid"
 export function describeEnding(
   ending: RunEnding,
   demo: boolean,
+  approved = false,
 ): { title: string; text: string; tone: CheckResult["status"] } {
   switch (ending.status) {
     case "ready_for_approval":
       return {
         title: "Pass",
-        text: demo
-          ? "The design passed its checks, but the demo's hardware is made up. Don't build from it."
-          : "The design passed its checks and is waiting for your approval. Approving it isn't built yet, so there is no cut list.",
+        text: [
+          approved
+            ? "You approved this design. Its final plan is below."
+            : "The design passed its checks. There is no cut list until you approve it below.",
+          ...(demo ? ["The demo's hardware is made up, so don't build from it."] : []),
+        ].join(" "),
         tone: "pass",
       };
     case "cannot_verify":
