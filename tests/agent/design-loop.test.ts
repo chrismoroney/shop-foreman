@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MAX_ATTEMPTS, runDesignLoop, type LoopEvent } from "@/agent/design-loop";
 import type { ModelProvider, ProposeDesignRequest } from "@/agent/provider";
-import { ScriptedProvider, type ScriptedReply } from "@/agent/scripted-provider";
+import { ScriptedProvider, type ScriptedReply } from "../support/scripted-provider";
 import { checkData } from "@/data";
 import { workedExample } from "@/demo/worked-example";
 import type { DesignProposal, Hardware, ProjectBrief } from "@/domain/schema";

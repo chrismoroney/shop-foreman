@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { extractBrief } from "@/agent/extract-brief";
 import { proposeDesign } from "@/agent/propose-design";
-import { ScriptedProvider } from "@/agent/scripted-provider";
+import { ScriptedProvider } from "../support/scripted-provider";
 import { lumberStock, woodMaterials } from "@/data";
 import { emptyDraft, missingEssentials } from "@/domain/intake";
 import { sampleBrief, sampleDesign } from "@/domain/sample";

@@ -112,6 +112,6 @@ Yellow-poplar slab 48 x 11.25 x 1.5, load 160 lb, rods at 8, 24 and 40 in:
 
 1. Scaffold, CI, schemas (done)
 2. Checks and cut-list logic (done)
-3. Agent loop, mocked in tests, then the real API
-4. UI: chat, 3D preview, check results, revision diff, approval
-5. Evals, README, polish
+3. Agent loop, mocked in tests, then the real API (built and tested with stand-ins. The real API has not been tried)
+4. UI: chat, 3D preview, check results, revision diff, approval (done)
+5. Evals, README, polish (built. The real eval run and the demo GIF are still to do)

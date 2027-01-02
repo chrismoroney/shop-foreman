@@ -11,6 +11,8 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // A test that checks nothing fails.
+    expect: { requireAssertions: true },
     include: ["tests/**/*.test.ts"],
     setupFiles: ["tests/support/no-network.ts"],
   },

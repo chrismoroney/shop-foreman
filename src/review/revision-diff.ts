@@ -165,7 +165,3 @@ export function diffRevisions(before: Revision, after: Revision): RevisionDiff {
     checks: compareChecks(before.results, after.results),
   };
 }
-
-/** For example "thickness 0.75 → 1.5 in". */
-export const describeChange = ({ field, before, after, unit }: FieldChange): string =>
-  `${field} ${before} → ${after}${unit ? ` ${unit}` : ""}`;

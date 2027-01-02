@@ -13,10 +13,15 @@ In practice:
 
 The approved scope, check formulas, worked example and sourced values are in [docs/plan.md](docs/plan.md).
 
+Status: version 1 is built. Still to do, and each needs the user: a first real API request, a pilot and a full eval run, and the demo GIF. Until then, never write that the app works with the real API.
+
 ## Commands
 
 - `npm run dev`: app at http://localhost:3000
 - `npm run check`: lint, typecheck and unit tests (run before every commit)
+- `npm run build`: production build. CI runs it too, because it fails if browser code can reach the API key
+- `npm run demo`: the plan's worked example in the terminal
+- `npm run try -- "<request>"`: one request. Prints the cost, and only `--yes` makes paid calls
 - `npm run test:watch`: tests while editing
 - `npm run eval -- --mock`: the eval runner with a free stand-in. Without `--mock` it prints the cost, and only `--yes` makes paid calls
 
@@ -27,6 +32,7 @@ The approved scope, check formulas, worked example and sourced values are in [do
 - `null` means "unknown", and is always written out rather than omitted.
 - Every check passes when `actual <= limit`.
 - Use `z.strictObject` so unexpected model fields are rejected.
+- A test without an assertion fails. Stand-ins for the model used only by tests are in `tests/support`.
 - Tests for checks compare against a hand-worked example with the math in a comment.
 
 ## Rules

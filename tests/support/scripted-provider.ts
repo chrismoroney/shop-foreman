@@ -5,7 +5,7 @@ import type {
   ProposeDesignRequest,
   ProviderFailure,
   ProviderResult,
-} from "./provider";
+} from "@/agent/provider";
 
 export type ScriptedReply = { job: "extractBrief" | "proposeDesign" } & (
   | { output: unknown }

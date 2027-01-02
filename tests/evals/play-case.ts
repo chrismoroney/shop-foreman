@@ -1,5 +1,5 @@
 import { runDesignLoop, type LoopOutcome } from "@/agent/design-loop";
-import { ScriptedProvider } from "@/agent/scripted-provider";
+import { ScriptedProvider } from "../support/scripted-provider";
 import { checkData } from "@/data";
 import type { ReviewInput } from "@/domain/run-checks";
 import { finishBrief, type FinishedBrief } from "@/domain/intake";
