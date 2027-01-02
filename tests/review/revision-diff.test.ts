@@ -3,9 +3,13 @@ import { exampleDesign } from "@/demo/example-chat";
 import { workedExample } from "@/demo/worked-example";
 import { runChecks, type ReviewInput } from "@/domain/run-checks";
 import type { Design } from "@/domain/schema";
-import { describeChange, diffRevisions, type Revision } from "@/review/revision-diff";
+import { diffRevisions, type FieldChange, type Revision } from "@/review/revision-diff";
 
 const example = workedExample(0.75);
+
+/** For example "thickness 0.75 → 1.5 in". */
+const describeChange = ({ field, before, after, unit }: FieldChange): string =>
+  `${field} ${before} → ${after}${unit ? ` ${unit}` : ""}`;
 
 function revision(design: Design, change: Partial<ReviewInput> = {}): Revision {
   return { design, ...runChecks({ ...example, design, ...change }) };

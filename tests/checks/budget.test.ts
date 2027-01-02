@@ -103,6 +103,7 @@ describe("checkBudget", () => {
   });
 
   it("works on the real price file, whatever has been filled in", () => {
-    check({ prices: checkData.prices });
+    // Every result is parsed by the schema in check(), which throws if it is malformed.
+    expect(() => check({ prices: checkData.prices })).not.toThrow();
   });
 });

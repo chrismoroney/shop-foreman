@@ -112,6 +112,7 @@ describe("invented numbers", () => {
   it("doesn't take a number of brackets for a number of rods", () => {
     const claim = (quote: string) => ({ rodsPerBracket: [{ value: 2, quote }] });
     expect(rejection("I have 2 brackets", claim("2"))).toBe("unclear_unit");
+    expect(rejection("I'd like 2 by the door", claim("2"))).toBe("words_do_not_match");
     for (const message of ["Each has two rods", "a two-rod bracket", "two per bracket", "2"]) {
       const quote = message === "2" ? "2" : "two";
       expect(verify(message, claim(quote)).answers.rodsPerBracket?.values[0]?.value).toBe(2);
