@@ -1,7 +1,7 @@
 import { ReferenceLoad } from "@/domain/schema";
 import { parseCatalog } from "./catalog";
 
-export const referenceLoads = parseCatalog(ReferenceLoad, [
+export const referenceLoads = parseCatalog<ReferenceLoad>(ReferenceLoad, [
   {
     id: "books",
     name: "Fully loaded bookshelf",

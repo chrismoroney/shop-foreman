@@ -12,6 +12,16 @@ export default defineConfig([
     rules: { "@typescript-eslint/no-unused-vars": ["warn", { ignoreRestSiblings: true }] },
   },
   {
+    // Any model can sit behind the provider interface, so it can't know about one SDK.
+    files: ["src/agent/provider.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { patterns: [{ group: ["@anthropic-ai/*"], message: "The provider interface is vendor-neutral." }] },
+      ],
+    },
+  },
+  {
     // The core principle, enforced: domain code is pure and cannot reach the
     // model, the UI or the framework.
     files: ["src/domain/**/*.ts"],
