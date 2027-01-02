@@ -9,9 +9,44 @@
 | `cases/` | The requests, one file per category |
 | `schema.ts` | The Zod schema of a case, which also rejects hardware that isn't labeled as made up |
 | `conversation.ts` | Which scripted reply answers which question, and whether the brief was read correctly |
-| `../tests/evals/` | The proof that each expected outcome is right. A runner must never show these files to a model |
+| `runner/` | `npm run eval`: plays the cases, works out the metrics and saves the results |
+| `results/` | Summaries of real runs. `raw/` (full transcripts) and `mock/` are ignored by git |
+| `../tests/evals/` | The proof that each expected outcome is right. The mock and the cost estimate use these answers on your machine. They must never be sent to a model |
 
 `npm test` validates every case and calls no model.
+
+## Running them
+
+```bash
+npm run eval                        # prints the model, cases, estimated cost and worst case. Sends nothing
+npm run eval -- --mock              # plays every case with a free stand-in that is always right
+npm run eval -- --pilot --yes       # PAID: one case per expected outcome, then an estimate for a full run
+npm run eval -- --yes --max-cost 5  # PAID: every case, but starts no more once $5 is spent
+```
+
+| Option | Effect |
+|---|---|
+| `--yes` | Makes the paid calls. Nothing is sent without it |
+| `--mock` | Never uses the API, even with `--yes` |
+| `--pilot` | Can't be combined with `--cases` or `--limit` |
+| `--cases id,id` | Only these cases |
+| `--limit n` | Only the first n of them |
+| `--concurrency n` | Cases to run at a time. The default is 2 |
+| `--max-cost usd` | Starts no more cases once this much is spent. Cases that are running still finish, so the total can go over |
+
+Nothing runs if the `CI` environment variable is set, whatever its value, or if the model has no price in [src/data/model-prices.ts](../src/data/model-prices.ts). Settings are the same as for the app: see [the README](../README.md#claude-api-key).
+
+- **The estimate** uses the newest real run of the same model and effort that covers the outcomes needed. Until there is one, it goes by the size of the requests and leaves out thinking, so the real cost will be higher.
+- **The cap** counts a call whose cost is unknown at the most it could have cost, because it may still have been billed. Reports never do that: there the cost stays unknown.
+- **Ctrl+C** once starts no more cases and saves what there is.
+
+Each run saves `results/<date>.json`. To turn a real one into a table for the README:
+
+```bash
+npm run --silent eval:table -- evals/results/<date>.json
+```
+
+It refuses a mock run, and a file whose metrics don't match its cases.
 
 ## Categories
 
@@ -63,7 +98,7 @@ A **case run** is one case played from start to end. If each case is run more th
 Rules for reporting them:
 
 - **Show the counts**, such as 9 of 14, next to every percentage. With so few cases, one case moves a rate by about 7 points.
-- **If no run was solved**, average attempts, latency and cost per design are undefined. Write "none solved", not 0.
+- **If no run was solved**, average attempts, latency and cost per design are undefined. Write "none solved", not 0. If no scored run was expected to be `ready_for_approval`, as in the `impossible` category, write "n/a".
 - **Average attempts and latency leave out unsolved runs**, so read them next to the pass rate.
 - **Latency** is what the provider reports for each call. It includes the SDK's retries, and leaves out our own code and the user's typing time.
 - **Cost** is reported tokens times the list price in [src/data/model-prices.ts](../src/data/model-prices.ts). If any call in the sum has no token count or no price, the cost is unknown. Never report a partial sum as the total.
@@ -78,5 +113,7 @@ The reason that the provider gives decides how a failed call counts.
 |---|---|---|
 | `invalid_output`, `truncated`, `refused` | The model answered, but not usably | The model's result. An invalid design uses up an attempt and the loop goes on. Anything else ends the run, which is scored as a failure and stays in the denominator |
 | `authentication`, `rate_limited`, `unavailable`, `timeout`, `canceled`, `invalid_request`, `unknown` | The service or our request failed | A provider error. The run is **not scored** and leaves every numerator and denominator above |
+
+A crash in the runner or the app's own code is reported as `runner_error`. It isn't scored either, and it stops the run.
 
 Report the number of unscored runs with their reasons, next to the rates. If there are any, also give both pass rates and correct refusals with those runs counted as failures, so that leaving them out can't hide anything. Their cost isn't in the cost per design, but belongs in the total spent on the eval. Don't rerun a case just because its result was bad.

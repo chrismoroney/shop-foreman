@@ -18,6 +18,7 @@ The approved scope, check formulas, worked example and sourced values are in [do
 - `npm run dev`: app at http://localhost:3000
 - `npm run check`: lint, typecheck and unit tests (run before every commit)
 - `npm run test:watch`: tests while editing
+- `npm run eval -- --mock`: the eval runner with a free stand-in. Without `--mock` it prints the cost, and only `--yes` makes paid calls
 
 ## Conventions
 
