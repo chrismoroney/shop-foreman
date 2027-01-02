@@ -31,7 +31,7 @@ export default defineConfig([
         {
           patterns: [
             {
-              group: ["@/agent/*", "**/agent/*", "@/app/*", "@/components/*", "@anthropic-ai/*", "next", "next/*", "react", "react-dom"],
+              group: ["@/agent/*", "**/agent/*", "@/app/*", "@/components/*", "@anthropic-ai/*", "next", "next/*", "react", "react-dom", "three", "three/*", "@react-three/*"],
               message: "src/domain is deterministic: no model, UI or framework imports.",
             },
             {

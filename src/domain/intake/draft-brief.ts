@@ -85,7 +85,7 @@ export type Answer<T> =
   | { status: "answered"; value: T; quote: string | null }
   | { status: "unknown" };
 
-const unanswered = { status: "unanswered", conflict: null } as const;
+export const unanswered = { status: "unanswered", conflict: null } as const;
 
 export const emptyDraft: DraftBrief = {
   lengthIn: unanswered,
@@ -108,7 +108,7 @@ export const emptyDraft: DraftBrief = {
 };
 
 /** The hardware apart from its name. All of it belongs to one product. */
-const hardwareDetails = [
+export const hardwareDetails = [
   "loadRatingLb",
   "ratingBasis",
   "rodsPerBracket",

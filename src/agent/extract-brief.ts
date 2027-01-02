@@ -4,6 +4,8 @@ import { parseOutput } from "./parse-output";
 import type { CallOptions, CallReport, ModelProvider, ProviderFailure } from "./provider";
 import { verifyExtraction, type RejectedClaim } from "./verify-extraction";
 
+export const MAX_MESSAGE_CHARS = 4_000;
+
 export interface ExtractBriefInput {
   message: string;
   draft: DraftBrief;
