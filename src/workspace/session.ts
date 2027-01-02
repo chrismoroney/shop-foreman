@@ -119,13 +119,13 @@ export function describeEnding(
     case "cannot_verify":
       return {
         title: "Can't verify",
-        text: "Nothing failed, but the app can't say that this design is strong enough. Another design wouldn't help. It needs the missing information below.",
+        text: "Nothing failed, but the app can't say that this design is strong enough. Another design wouldn't help. It needs the missing information listed below.",
         tone: "cannot_verify",
       };
     case "not_solved":
       return {
         title: "No design passed",
-        text: "The attempts are used up. This is what is still wrong with the last design. Changing the brief may help.",
+        text: "The attempts are used up. What couldn't be solved, and what you could change, is explained below.",
         tone: "fail",
       };
     case "failed":

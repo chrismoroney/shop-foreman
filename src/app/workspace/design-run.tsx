@@ -2,74 +2,13 @@
 
 import { useRef } from "react";
 import { MAX_ATTEMPTS } from "@/agent/design-loop";
-import { describeResults } from "@/agent/describe-problems";
 import type { MissingEssential } from "@/domain/intake";
 import { statusWords } from "@/format";
 import { fieldInfo } from "@/workspace/fields";
-import {
-  describeDesign,
-  describeEnding,
-  describeInvalid,
-  isOutdated,
-  type RunAttempt,
-  type Session,
-} from "@/workspace/session";
+import { describeEnding, isOutdated, type Session } from "@/workspace/session";
 import type { Workspace } from "@/workspace/store";
-import { CheckCard } from "../check-card";
-import { DesignPreview } from "../preview/design-preview";
+import { RunResults } from "../results/run-results";
 import styles from "./workspace.module.css";
-
-function Attempt({ attempt }: { attempt: RunAttempt }) {
-  if (attempt.status === "invalid") {
-    return (
-      <li className={styles.attempt}>
-        <h3>
-          Attempt {attempt.attempt}: <span className={styles.fail}>Not a usable design</span>
-        </h3>
-        <p>{describeInvalid(attempt)}</p>
-      </li>
-    );
-  }
-  const { design, results, verdict } = attempt;
-  const open = describeResults(results);
-  return (
-    <li className={styles.attempt}>
-      <h3>
-        Attempt {attempt.attempt}:{" "}
-        <span className={styles[verdict.status]}>{statusWords[verdict.status]}</span>
-      </h3>
-      {describeDesign(design).map((line) => (
-        <p key={line}>{line}</p>
-      ))}
-      <p>
-        <span className={styles.unit}>The model&apos;s reason, which no check reads:</span>{" "}
-        {design.rationale}
-      </p>
-      {open.length > 0 && (
-        <>
-          <h4>What the checks found</h4>
-          <ul>
-            {open.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        </>
-      )}
-      <details>
-        <summary>
-          All {results.length} checks
-          <span className={styles.hidden}> for attempt {attempt.attempt}</span>
-        </summary>
-        <p>A check passes when the actual value is at or below its limit.</p>
-        <ul className={styles.plain}>
-          {results.map((result) => (
-            <CheckCard key={result.id} result={result} />
-          ))}
-        </ul>
-      </details>
-    </li>
-  );
-}
 
 export function DesignRun({
   workspace,
@@ -104,8 +43,6 @@ export function DesignRun({
   };
 
   const finished = run?.attempts.at(-1);
-  // The newest reply that was a design. One that wasn't leaves nothing to draw.
-  const drawable = run?.attempts.findLast((attempt) => attempt.status === "checked");
   const progress = going
     ? run.current
       ? `Working on attempt ${run.current.attempt} of up to ${run.current.maxAttempts}.`
@@ -176,27 +113,14 @@ export function DesignRun({
                 one.
               </p>
             )}
-            {run.ending && "unresolved" in run.ending && run.ending.unresolved.length > 0 && (
-              <ul>
-                {run.ending.unresolved.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-            )}
             <p>Results are estimates, not engineering certification.</p>
           </div>
         )}
       </div>
 
       {run && run.attempts.length > 0 && (
-        <div className={styles.results}>
-          {drawable && <DesignPreview draft={run.draft} attempt={drawable} />}
-          <ol className={styles.plain}>
-            {run.attempts.map((attempt) => (
-              <Attempt key={attempt.attempt} attempt={attempt} />
-            ))}
-          </ol>
-        </div>
+        // A new run has no attempts at first, so this starts over with it.
+        <RunResults run={run} inDemo={inDemo} />
       )}
     </section>
   );

@@ -5,7 +5,7 @@ import { PublishedSource } from "./common";
  * A factor taken from a formula in the approved plan, which cites no outside
  * publication for it. Kept out of `Source` so a hardware rating can't use it.
  */
-const PlanSource = z.strictObject({
+export const PlanSource = z.strictObject({
   kind: z.literal("plan"),
   document: z.literal("docs/plan.md"),
   locator: z.string().min(1),

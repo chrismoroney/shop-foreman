@@ -2,9 +2,8 @@
 
 import dynamic from "next/dynamic";
 import { Component, useCallback, useId, useMemo, useState, type ReactNode } from "react";
-import { checkData } from "@/data";
-import { finishBrief } from "@/domain/intake";
 import { buildScene, describeFailure, describeScene, sceneTitle } from "@/preview/scene";
+import { reviewInputs } from "@/review/review-input";
 import type { Run, RunAttempt } from "@/workspace/session";
 import styles from "./preview.module.css";
 
@@ -58,13 +57,8 @@ export function DesignPreview({
 
   const { design, results } = attempt;
   const scene = useMemo(() => {
-    const finished = finishBrief(draft);
-    if (!finished.ok) return null;
-    const { brief, hardware } = finished;
-    return buildScene(
-      { ...checkData, design, brief, hardware: hardware ? [hardware] : [] },
-      results,
-    );
+    const reviewFor = reviewInputs(draft);
+    return reviewFor && buildScene(reviewFor(design), results);
   }, [draft, design, results]);
   if (!scene) return null;
 

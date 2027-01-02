@@ -1,6 +1,6 @@
 import { roundLengthIn } from "../length";
 import type { CheckResult, Design, ProjectBrief, StructuralConstants } from "../schema";
-import { cannotVerify, compare, type Description, type NamedNumber } from "./shared";
+import { cannotVerify, compare, constantInput, fromBrief, type Description, type NamedNumber } from "./shared";
 
 export interface MatchesRequestInput {
   design: Pick<Design, "slab" | "mountingPoints">;
@@ -28,11 +28,12 @@ export function checkMatchesRequest({ design, brief, constants }: MatchesRequest
   };
 
   const inputs: NamedNumber[] = [
-    { name: "Requested length", value: brief.lengthIn, unit: "in" },
+    { name: "Requested length", value: brief.lengthIn, unit: "in", source: fromBrief },
     { name: "Slab length (L)", value: slab.lengthIn, unit: "in" },
-    { name: "Requested depth", value: brief.depthIn, unit: "in" },
+    { name: "Requested depth", value: brief.depthIn, unit: "in", source: fromBrief },
     { name: "Slab depth (b)", value: slab.depthIn, unit: "in" },
     { name: "Number of rods", value: mountingPoints.length, unit: "" },
+    constantInput("Largest size difference allowed", constants.slabAssemblyToleranceIn, "in"),
   ];
 
   const differs = (a: number, b: number) => roundLengthIn(Math.abs(a - b)) > toleranceIn;

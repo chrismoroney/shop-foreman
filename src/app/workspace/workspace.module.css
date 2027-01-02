@@ -242,29 +242,10 @@
   margin: 0.25rem 0;
 }
 
-.plain {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .results {
   display: grid;
   gap: 0 2rem;
   grid-template-columns: minmax(0, 1fr);
-}
-
-.attempt {
-  margin: 1rem 0;
-  padding: 0.25rem 1rem 1rem;
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
-  overflow-wrap: anywhere;
-}
-
-.attempt summary {
-  padding: 0.5rem 0;
-  cursor: pointer;
 }
 
 /* Color only repeats what the words already say. */
@@ -283,11 +264,6 @@
   background: var(--unknown-bg);
 }
 
-.attempt h3 span {
-  padding: 0.125rem 0.625rem;
-  border-radius: 1rem;
-}
-
 /* For screen readers only. */
 .hidden {
   position: absolute;
@@ -303,8 +279,7 @@
     align-items: start;
   }
 
-  /* Without a preview, the attempts keep the full width. */
-  .results:has(> section) {
+  .results {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
   }

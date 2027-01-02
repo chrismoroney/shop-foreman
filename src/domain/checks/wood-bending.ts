@@ -2,6 +2,7 @@ import type { CheckResult } from "../schema";
 import {
   cannotVerify,
   compare,
+  constantInput,
   inches,
   prepareSlab,
   slabAssumptions,
@@ -18,12 +19,13 @@ export function checkWoodBending(input: SlabCheckInput): CheckResult {
     formula: `6 M / (b t^2) <= modulus of rupture / ${safetyFactor}, where M is the largest of w S^2 / 8, w a^2 / 2 and the continuous-beam support moments`,
     assumptions: [
       ...slabAssumptions,
-      `The safety factor of ${safetyFactor} is a project judgment call, not a published limit.`,
+      input.constants.woodBendingSafetyFactor.note,
     ],
   };
 
+  const factorInput = constantInput("Safety factor", input.constants.woodBendingSafetyFactor, "");
   const prepared = prepareSlab(input, "modulusOfRupturePsi");
-  if (!prepared.ok) return cannotVerify(description, prepared.missing, prepared.inputs);
+  if (!prepared.ok) return cannotVerify(description, prepared.missing, [...prepared.inputs, factorInput]);
   const { wood, layout, wLbPerIn, inputs } = prepared.statics;
   const { depthIn, thicknessIn } = input.design.slab;
 
@@ -57,7 +59,7 @@ export function checkWoodBending(input: SlabCheckInput): CheckResult {
       { name: "Overhang moment, w a^2 / 2", value: overhangMoment, unit: "lb-in" },
       { name: "Largest support moment, continuous beam", value: supportMoment, unit: "lb-in" },
       { name: "Governing moment (M)", value: momentLbIn, unit: "lb-in" },
-      { name: "Safety factor", value: safetyFactor, unit: "" },
+      factorInput,
     ],
     information: [],
     suggestion: `Use a thicker slab or a stronger wood, or ${change}.`,

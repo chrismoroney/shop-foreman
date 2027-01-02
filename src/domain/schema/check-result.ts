@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { Source } from "./common";
+import { PlanSource } from "./constants";
 
 export const CheckId = z.enum([
   "matches_request",
@@ -17,8 +19,25 @@ export const CheckId = z.enum([
 ]);
 export type CheckId = z.infer<typeof CheckId>;
 
+/** Why an input has the value it has, unless it belongs to the design or was calculated. */
+export const InputSource = z.union([
+  Source,
+  PlanSource,
+  /** A limit this project chose. The UI must not present it as a published one. */
+  z.strictObject({ kind: z.literal("project_judgment"), note: z.string().min(1) }),
+  /** An editable default, such as the saw kerf. */
+  z.strictObject({ kind: z.literal("assumption"), note: z.string().min(1) }),
+]);
+export type InputSource = z.infer<typeof InputSource>;
+
 const NamedNumbers = z.array(
-  z.strictObject({ name: z.string().min(1), value: z.number(), unit: z.string() }),
+  z.strictObject({
+    name: z.string().min(1),
+    value: z.number(),
+    unit: z.string(),
+    /** Left out only for the design's own numbers and for calculated ones. */
+    source: InputSource.optional(),
+  }),
 );
 
 const common = {

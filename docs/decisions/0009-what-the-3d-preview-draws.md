@@ -25,6 +25,6 @@ A drawing looks exact even where the data isn't. The app doesn't know the width 
 
 ## Consequences
 
-- Only the newest design is drawn, not every attempt.
+- One design is drawn at a time. Record 10 covers how it is chosen.
 - Labels can overlap from some angles. The description has the same facts.
 - The wheel zooms only after a click on the drawing, so that scrolling past it doesn't.

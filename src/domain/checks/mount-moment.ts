@@ -20,8 +20,8 @@ import { cannotVerify, compare, type Description } from "./shared";
  */
 function readMomentLimit(hardware: Hardware, shelfDepthIn: number): Reading<number> {
   if (hardware.ratedMomentLbIn) {
-    const stated = hardware.ratedMomentLbIn.value;
-    const statedInput = { name: "Rated moment as stated", value: stated, unit: "lb-in" };
+    const { value: stated, source } = hardware.ratedMomentLbIn;
+    const statedInput = { name: "Rated moment as stated", value: stated, unit: "lb-in", source };
     const sharing = readSharing(hardware, hardware.ratedMomentBasis, "rated moment");
     const inputs = [statedInput, ...sharing.inputs];
     if (!sharing.ok) return { ...sharing, inputs };

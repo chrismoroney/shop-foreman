@@ -93,6 +93,7 @@ export function Workspace({ apiProblem }: { apiProblem: string | null }) {
       </div>
 
       <DesignRun
+        key={`design-${state.generation}`}
         workspace={workspace}
         session={session}
         missing={missing}

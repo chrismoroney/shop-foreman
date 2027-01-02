@@ -6,7 +6,7 @@ import {
   worstRod,
   type RodCheckInput,
 } from "./hardware";
-import { cannotVerify, compare, type Description } from "./shared";
+import { cannotVerify, compare, constantInput, type Description } from "./shared";
 
 export function checkFrontDroop(input: RodCheckInput): CheckResult {
   const { constants, design } = input;
@@ -19,12 +19,13 @@ export function checkFrontDroop(input: RodCheckInput): CheckResult {
       ...rodAssumptions,
       "Rods are solid round steel.",
       "One rod carries the worst load alone, spread over the full shelf depth, as if it reached the front edge. Any help from the wood is ignored.",
-      `The limit of shelf depth / ${divisor} is a project judgment call, not a published limit.`,
+      constants.frontDroopDepthDivisor.note,
     ],
   };
 
+  const limitInput = constantInput("Droop limit divisor", constants.frontDroopDepthDivisor, "");
   const prepared = prepareRods(input, "specificGravity", readRodDiameter);
-  if (!prepared.ok) return cannotVerify(description, prepared.missing, prepared.inputs);
+  if (!prepared.ok) return cannotVerify(description, prepared.missing, [...prepared.inputs, limitInput]);
   const { statics, hardware: diameterIn } = prepared.values;
   const { worst, inputs } = worstRod(statics);
   const { depthIn } = design.slab;
@@ -38,9 +39,9 @@ export function checkFrontDroop(input: RodCheckInput): CheckResult {
     inputs: [
       ...prepared.inputs,
       ...inputs,
-      { name: "Modulus of elasticity of steel (Es)", value: steelPsi, unit: "psi" },
+      constantInput("Modulus of elasticity of steel (Es)", constants.steelModulusOfElasticityPsi, "psi"),
       { name: "Moment of inertia of one rod (Is)", value: rodInertiaIn4, unit: "in^4" },
-      { name: "Droop limit divisor", value: divisor, unit: "" },
+      limitInput,
     ],
     information: [],
     suggestion: `Use thicker rods or a shallower shelf, or take load off ${worst.rod.id} by adding a rod near it.`,
