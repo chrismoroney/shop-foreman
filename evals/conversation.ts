@@ -1,5 +1,8 @@
 import { canonicalJson } from "@/approval/canonical-json";
-import type { MissingEssential } from "@/domain/intake";
+import { extractBrief } from "@/agent/extract-brief";
+import type { CallReport, ModelProvider, ProviderFailure } from "@/agent/provider";
+import type { RejectedClaim } from "@/agent/verify-extraction";
+import { emptyDraft, missingEssentials, type DraftBrief, type MissingEssential } from "@/domain/intake";
 import type { Hardware, ProjectBrief, SourcedNumber } from "@/domain/schema";
 import type { EvalCase, FollowUp } from "./schema";
 
@@ -15,6 +18,41 @@ export function nextReply(
   const [asked] = missing;
   const reply = asked && unused.find(({ replyTo }) => replyTo.includes(asked.field));
   return asked && reply ? { asked, reply } : null;
+}
+
+export interface Conversation {
+  draft: DraftBrief;
+  rejected: RejectedClaim[];
+  unusedReplies: number;
+  /** One for each message sent. */
+  reports: CallReport[];
+  /** Why the conversation stopped early, or null if it ran to its end. */
+  failure: ProviderFailure | null;
+}
+
+/** Plays a case's messages through the app's intake. The tests that prove the cases use this too. */
+export async function converse(
+  provider: ModelProvider,
+  { message, followUps }: Pick<EvalCase, "message" | "followUps">,
+): Promise<Conversation> {
+  const unused = [...followUps];
+  const rejected: RejectedClaim[] = [];
+  const reports: CallReport[] = [];
+  let draft = emptyDraft;
+  let next: { message: string; asked: MissingEssential | null } | null = { message, asked: null };
+  while (next) {
+    const read = await extractBrief(provider, { ...next, draft });
+    reports.push(read.report);
+    if (!read.ok) {
+      return { draft, rejected, reports, unusedReplies: unused.length, failure: read.failure };
+    }
+    draft = read.draft;
+    rejected.push(...read.rejected);
+    const found = nextReply(unused, missingEssentials(draft));
+    if (found) unused.splice(unused.indexOf(found.reply), 1);
+    next = found && { message: found.reply.message, asked: found.asked };
+  }
+  return { draft, rejected, reports, unusedReplies: unused.length, failure: null };
 }
 
 const valueOf = (number: SourcedNumber | null): number | null => number?.value ?? null;

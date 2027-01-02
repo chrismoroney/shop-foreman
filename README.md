@@ -91,6 +91,13 @@ This runs lint, typecheck and unit tests, the same as CI. None of them call the 
 
 [evals](evals/README.md) has 30 shelf requests with expected outcomes, and defines the metrics for a real model. The tests prove each outcome without calling one. There are no results yet.
 
+```bash
+npm run eval             # what a full run would call and cost. Sends nothing
+npm run eval -- --mock   # the whole run with a free stand-in for the model
+```
+
+Real runs cost money and need `--yes`. The options are in [evals](evals/README.md#running-them).
+
 ## Limitations
 
 Results are estimates, not engineering certification.

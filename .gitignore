@@ -14,6 +14,8 @@ next-env.d.ts
 
 # raw eval output (summaries are committed deliberately)
 evals/results/raw/
+# summaries of mock runs, which are never results
+evals/results/mock/
 
 # misc
 .DS_Store

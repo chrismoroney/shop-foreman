@@ -16,6 +16,8 @@
     "test:watch": "vitest",
     "demo": "node scripts/demo.mjs",
     "try": "node --env-file-if-exists=.env.local scripts/try.mjs",
+    "eval": "node scripts/eval.mjs",
+    "eval:table": "node scripts/eval-table.mjs",
     "check": "npm run lint && npm run typecheck && npm test"
   },
   "dependencies": {

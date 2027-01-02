@@ -14,7 +14,7 @@ import { briefMessage, briefSystem, designMessage, designSystem } from "./prompt
 import { briefTool, designTool } from "./tools";
 
 /** The default on Claude Opus 5.6, set here so that a change of model can't change it. */
-const EFFORT = "medium";
+export const EFFORT = "medium";
 
 const failed = (reason: FailureReason, detail: string): { ok: false; failure: ProviderFailure } => ({
   ok: false,
