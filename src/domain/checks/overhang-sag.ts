@@ -2,6 +2,7 @@ import type { CheckResult } from "../schema";
 import {
   cannotVerify,
   compare,
+  constantInput,
   inches,
   prepareSlab,
   sagLimitIn,
@@ -62,7 +63,7 @@ export function checkOverhangSag(input: SlabCheckInput): CheckResult {
       { name: "Moment at the next rod (M1)", value: worst.nextMomentLbIn, unit: "lb-in" },
       { name: "End movement from the whole beam, downward positive", value: worst.fullBeamIn, unit: "in" },
       { name: "End sag from the overhang's load alone", value: worst.overhangOnlyIn, unit: "in" },
-      { name: "Sag limit", value: constants.sagLimitInPerFt.value, unit: "in per ft" },
+      constantInput("Sag limit", constants.sagLimitInPerFt, "in per ft"),
     ],
     information: [],
     suggestion: `${change}, or use a thicker slab or a stiffer wood.`,

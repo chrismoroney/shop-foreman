@@ -2,6 +2,7 @@ import type { CheckResult } from "../schema";
 import {
   cannotVerify,
   compare,
+  constantInput,
   inches,
   prepareSlab,
   sagLimitIn,
@@ -42,13 +43,15 @@ export function checkSag(input: SlabCheckInput): CheckResult {
       ...inputs,
       { name: "Moment of inertia (I)", value: inertiaIn4, unit: "in^4" },
       { name: "Longest span (S)", value: spanIn, unit: "in" },
-      { name: "Sag limit", value: constants.sagLimitInPerFt.value, unit: "in per ft" },
+      constantInput("Sag limit", constants.sagLimitInPerFt, "in per ft"),
     ],
     information: [
       {
         name: `Long-term sag estimate (${longTermFactor}x initial)`,
         value: longTermFactor * sagIn,
         unit: "in",
+        // For the factor. The sag itself is calculated above.
+        source: constants.longTermSagFactor.source,
       },
     ],
     suggestion: `Shorten the ${inches(spanIn)} span between ${worst.left.id} and ${worst.right.id}, for example with another rod between them, or use a thicker slab or a stiffer wood.`,

@@ -1,6 +1,6 @@
 import { roundLengthIn } from "../length";
 import type { CheckResult, Design, ProjectBrief, StructuralConstants } from "../schema";
-import { cannotVerify, compare, type Description, type NamedNumber } from "./shared";
+import { cannotVerify, compare, constantInput, fromBrief, type Description, type NamedNumber } from "./shared";
 
 export interface StudAlignmentInput {
   design: Pick<Design, "mountingPoints">;
@@ -32,7 +32,8 @@ export function checkStudAlignment({
       value: xIn,
       unit: "in",
     })),
-    ...studs.map((value, i) => ({ name: `Stud ${i + 1} center`, value, unit: "in" })),
+    ...studs.map((value, i) => ({ name: `Stud ${i + 1} center`, value, unit: "in", source: fromBrief })),
+    constantInput("Largest distance allowed", constants.studAlignmentLimitIn, "in"),
   ];
   const rods = design.mountingPoints.map(({ id, xIn }) => {
     const distancesIn = studs.map((studIn) => roundLengthIn(Math.abs(xIn - studIn)));

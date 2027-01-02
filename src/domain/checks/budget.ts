@@ -1,7 +1,7 @@
 import { countPieces, MAX_PIECES, packParts } from "../cutlist";
 import type { CheckResult, Design, LumberDefaults, ProjectBrief, Tool } from "../schema";
 import { makeShoppingList, type ShoppingListInput } from "../shopping-list";
-import { cannotVerify, compare, type Description, type NamedNumber } from "./shared";
+import { cannotVerify, compare, fromBrief, type Description, type NamedNumber } from "./shared";
 
 export interface BudgetInput extends Omit<ShoppingListInput, "design" | "cutList"> {
   design: Pick<Design, "parts" | "joints" | "mountingPoints">;
@@ -29,7 +29,7 @@ export function checkBudget(input: BudgetInput): CheckResult {
   const inputs: NamedNumber[] = [];
   const missing: string[] = [];
   if (budgetUsd === null) missing.push("your budget");
-  else inputs.push({ name: "Your budget", value: budgetUsd, unit: "USD" });
+  else inputs.push({ name: "Your budget", value: budgetUsd, unit: "USD", source: fromBrief });
 
   if (countPieces(design.parts) > MAX_PIECES) {
     missing.push(`a design with at most ${MAX_PIECES} parts`);
@@ -53,6 +53,7 @@ export function checkBudget(input: BudgetInput): CheckResult {
         name: `Price of one, ${item.name} (checked ${checkedOn})`,
         value: amountUsd,
         unit: "USD",
+        source: { kind: "user", note: `Entered in the price file, checked on ${checkedOn}` },
       });
       totalUsd += item.quantity * amountUsd;
     }

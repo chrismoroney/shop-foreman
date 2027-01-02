@@ -7,7 +7,7 @@ import {
   rodAssumptions,
   type RodCheckInput,
 } from "./hardware";
-import { cannotVerify, compare, type Description } from "./shared";
+import { cannotVerify, compare, constantInput, type Description } from "./shared";
 
 export function checkRodTipBending(input: RodCheckInput): CheckResult {
   const { depthIn, thicknessIn } = input.design.slab;
@@ -19,15 +19,16 @@ export function checkRodTipBending(input: RodCheckInput): CheckResult {
     assumptions: [
       ...rodAssumptions,
       "Rod length means the length inside the shelf, measured from the shelf's back edge. Any part of a rod inside the wall doesn't count.",
-      `The safety factor of ${safetyFactor} is a project judgment call, not a published limit.`,
+      input.constants.rodTipSafetyFactor.note,
     ],
   };
 
   // A rod that sticks out of the front is wrong whatever else is known, and
   // squaring a negative c would hide it. So compare the lengths instead.
   const found = findHardware(input);
-  const knownLengthIn = found.ok ? found.values.rodLengthInsideShelfIn?.value : undefined;
-  if (knownLengthIn !== undefined && knownLengthIn > depthIn) {
+  const known = found.ok ? found.values.rodLengthInsideShelfIn : null;
+  if (known && known.value > depthIn) {
+    const knownLengthIn = known.value;
     return compare(
       { ...description, formula: "r <= b, so that the rods fit inside the shelf" },
       {
@@ -36,7 +37,7 @@ export function checkRodTipBending(input: RodCheckInput): CheckResult {
         unit: "in",
         inputs: [
           { name: "Slab depth (b)", value: depthIn, unit: "in" },
-          { name: rodLengthName, value: knownLengthIn, unit: "in" },
+          { name: rodLengthName, ...known, unit: "in" },
         ],
         information: [],
         suggestion: `The rods reach ${knownLengthIn} in from the shelf's back edge, past the ${depthIn} in shelf depth. Use a deeper shelf or shorter rods.`,
@@ -44,8 +45,9 @@ export function checkRodTipBending(input: RodCheckInput): CheckResult {
     );
   }
 
+  const factorInput = constantInput("Safety factor", input.constants.rodTipSafetyFactor, "");
   const prepared = prepareRods(input, "tensionPerpendicularPsi", readRodLength);
-  if (!prepared.ok) return cannotVerify(description, prepared.missing, prepared.inputs);
+  if (!prepared.ok) return cannotVerify(description, prepared.missing, [...prepared.inputs, factorInput]);
   const { statics, hardware: rodLengthInsideShelfIn } = prepared.values;
   const pastTipIn = depthIn - rodLengthInsideShelfIn;
   const momentPerInLb = ((statics.wLbPerIn / depthIn) * pastTipIn ** 2) / 2;
@@ -58,7 +60,7 @@ export function checkRodTipBending(input: RodCheckInput): CheckResult {
       ...prepared.inputs,
       { name: "Wood past the rod tip (c)", value: pastTipIn, unit: "in" },
       { name: "Moment per inch of length (m)", value: momentPerInLb, unit: "lb-in/in" },
-      { name: "Safety factor", value: safetyFactor, unit: "" },
+      factorInput,
     ],
     information: [],
     suggestion:

@@ -55,8 +55,9 @@ export function findHardware({
 
 export function readRodDiameter({ name, rodDiameterIn }: Hardware): Reading<number> {
   if (!rodDiameterIn) return { ok: false, missing: [`rod diameter of ${name}`], inputs: [] };
-  const { value } = rodDiameterIn;
-  return { ok: true, values: value, inputs: [{ name: "Rod diameter (D)", value, unit: "in" }] };
+  const { value, source } = rodDiameterIn;
+  const inputs = [{ name: "Rod diameter (D)", value, unit: "in", source }];
+  return { ok: true, values: value, inputs };
 }
 
 /** Spelled out, because a maker's "rod length" may include the part inside the wall. */
@@ -69,8 +70,9 @@ export function readRodLength({ name, rodLengthInsideShelfIn }: Hardware): Readi
     const missing = [`rod length inside the shelf of ${name}, ${measuredInsideShelf}`];
     return { ok: false, missing, inputs: [] };
   }
-  const { value } = rodLengthInsideShelfIn;
-  return { ok: true, values: value, inputs: [{ name: rodLengthName, value, unit: "in" }] };
+  const { value, source } = rodLengthInsideShelfIn;
+  const inputs = [{ name: rodLengthName, value, unit: "in", source }];
+  return { ok: true, values: value, inputs };
 }
 
 /** How many rods share a rating, assumed equally. This is what converts it to one rod. */
@@ -103,41 +105,40 @@ export function readRating(
   shelfDepthIn: number,
 ): Reading<{ perRodLb: number; ratedDepthIn: number }> {
   const { name } = hardware;
-  const rating = hardware.loadRatingLb?.value;
-  const ratedDepthIn = hardware.ratedDepthIn?.value;
+  const rating = hardware.loadRatingLb;
+  const ratedDepth = hardware.ratedDepthIn;
   const missing: string[] = [];
   const inputs: NamedNumber[] = [];
 
-  if (rating === undefined) missing.push(`load rating of ${name}`);
-  else inputs.push({ name: "Load rating as stated", value: rating, unit: "lb" });
+  if (!rating) missing.push(`load rating of ${name}`);
+  else {
+    const { value, source } = rating;
+    inputs.push({ name: "Load rating as stated", value, unit: "lb", source });
+  }
 
   const sharing = readSharing(hardware, hardware.ratingBasis, "load rating");
   inputs.push(...sharing.inputs);
   if (!sharing.ok) missing.push(...sharing.missing);
 
-  if (ratedDepthIn === undefined) {
+  if (!ratedDepth) {
     missing.push(`shelf depth that the load rating of ${name} was stated for`);
   } else {
-    inputs.push({ name: "Rated shelf depth", value: ratedDepthIn, unit: "in" });
+    const { value, source } = ratedDepth;
+    inputs.push({ name: "Rated shelf depth", value, unit: "in", source });
     // Not rounded, so that a shelf just past the rated depth reads correctly.
-    if (shelfDepthIn > ratedDepthIn) {
+    if (shelfDepthIn > value) {
       missing.push(
-        `load rating of ${name} for a ${shelfDepthIn} in deep shelf (it is rated only up to ${ratedDepthIn} in)`,
+        `load rating of ${name} for a ${shelfDepthIn} in deep shelf (it is rated only up to ${value} in)`,
       );
     }
   }
 
-  if (
-    missing.length > 0 ||
-    rating === undefined ||
-    !sharing.ok ||
-    ratedDepthIn === undefined
-  ) {
+  if (missing.length > 0 || !rating || !sharing.ok || !ratedDepth) {
     return { ok: false, missing, inputs };
   }
-  const perRodLb = rating / sharing.values;
+  const perRodLb = rating.value / sharing.values;
   inputs.push({ name: "Rating per rod", value: perRodLb, unit: "lb" });
-  return { ok: true, values: { perRodLb, ratedDepthIn }, inputs };
+  return { ok: true, values: { perRodLb, ratedDepthIn: ratedDepth.value }, inputs };
 }
 
 /** Combines the slab statics with the hardware values, listing everything missing from either. */

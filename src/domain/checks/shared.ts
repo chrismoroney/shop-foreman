@@ -1,4 +1,12 @@
-import type { CheckResult, Design, Load, StructuralConstants, WoodMaterial } from "../schema";
+import type {
+  CheckResult,
+  Design,
+  InputSource,
+  Load,
+  LumberDefaults,
+  StructuralConstants,
+  WoodMaterial,
+} from "../schema";
 import {
   beamLayout,
   lineLoadLbPerIn,
@@ -17,6 +25,22 @@ export interface SlabCheckInput {
 
 export type NamedNumber = CheckResult["inputs"][number];
 export type Description = Pick<CheckResult, "id" | "label" | "formula" | "assumptions">;
+
+/** For a value taken straight from the brief. */
+export const fromBrief: InputSource = { kind: "user", note: "From your brief" };
+
+/** Shows a constant with its basis, so a judgment call is never shown as a published limit. */
+export function constantInput(
+  name: string,
+  constant: StructuralConstants[keyof StructuralConstants] | LumberDefaults["kerfIn"],
+  unit: string,
+): NamedNumber {
+  const source: InputSource =
+    constant.basis === "sourced"
+      ? constant.source
+      : { kind: constant.basis, note: constant.note };
+  return { name, value: constant.value, unit, source };
+}
 
 /** The wood properties a check can ask for, with the name shown when one is missing. */
 const woodProperties = {
@@ -46,6 +70,11 @@ type Prepared<P extends WoodProperty> =
   | { ok: true; statics: SlabStatics<P> }
   | { ok: false; missing: string[]; inputs: NamedNumber[] };
 
+const loadSource = ({ basis }: Load): InputSource =>
+  basis === "user_stated"
+    ? fromBrief
+    : { kind: "user", note: "A total you chose from a typical range, in your brief" };
+
 /**
  * Looks up what a slab check needs, or lists everything that is missing. Every
  * check needs the specific gravity, for the slab's own weight.
@@ -60,7 +89,7 @@ export function prepareSlab<P extends WoodProperty>(
     { name: "Slab length (L)", value: slab.lengthIn, unit: "in" },
     { name: "Slab depth (b)", value: slab.depthIn, unit: "in" },
     { name: "Slab thickness (t)", value: slab.thicknessIn, unit: "in" },
-    { name: "User load", value: load.totalLb, unit: "lb" },
+    { name: "User load", value: load.totalLb, unit: "lb", source: loadSource(load) },
   ];
 
   const wood: Partial<Record<WoodProperty, number>> = {};
@@ -73,12 +102,13 @@ export function prepareSlab<P extends WoodProperty>(
   } else {
     for (const key of new Set<WoodProperty>(["specificGravity", property])) {
       const { name, unit } = woodProperties[key];
-      const value = material[key]?.value;
-      if (value === undefined) {
+      const found = material[key];
+      if (!found) {
         missing.push(`${name.toLowerCase()} for ${material.name}`);
       } else {
+        const { value, source } = found;
         wood[key] = value;
-        inputs.push({ name: `${name}, ${material.name}`, value, unit });
+        inputs.push({ name: `${name}, ${material.name}`, value, unit, source });
       }
     }
   }
@@ -99,8 +129,8 @@ export function prepareSlab<P extends WoodProperty>(
   const wLbPerIn = lineLoadLbPerIn(load.totalLb, weightLb, slab.lengthIn);
   const inertiaIn4 = momentOfInertiaIn4(slab.depthIn, slab.thicknessIn);
   inputs.push(
-    { name: "Water density", value: waterDensity, unit: "lb/ft^3" },
-    { name: "Moisture weight factor", value: moistureFactor, unit: "" },
+    constantInput("Water density", constants.waterDensityLbPerFt3, "lb/ft^3"),
+    constantInput("Moisture weight factor", constants.moistureWeightFactor, ""),
     { name: "Slab self-weight", value: weightLb, unit: "lb" },
     { name: "Line load (w)", value: wLbPerIn, unit: "lb/in" },
   );

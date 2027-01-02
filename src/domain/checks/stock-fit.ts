@@ -6,7 +6,7 @@ import {
   type UnfitReason,
 } from "../cutlist";
 import type { CheckResult, Design, LumberDefaults, LumberStock, Part, Tool } from "../schema";
-import { cannotVerify, compare, type Description, type NamedNumber } from "./shared";
+import { cannotVerify, compare, constantInput, type Description, type NamedNumber } from "./shared";
 
 export interface StockFitInput {
   design: Pick<Design, "parts">;
@@ -64,7 +64,7 @@ export function checkStockFit({
   const pieces = countPieces(parts);
   const inputs: NamedNumber[] = [
     { name: "Parts to cut", value: pieces, unit: "" },
-    { name: "Saw kerf", value: kerfIn, unit: "in" },
+    constantInput("Saw kerf", lumberDefaults.kerfIn, "in"),
     ...parts.flatMap((part) => [
       { name: `Length of ${part.id}`, value: part.lengthIn, unit: "in" },
       { name: `Width of ${part.id}`, value: part.widthIn, unit: "in" },
@@ -75,12 +75,13 @@ export function checkStockFit({
       if (!entry) return [];
       const { nominalName, actualWidthIn, actualThicknessIn, soldLengthsIn } = entry;
       return [
-        { name: `Actual width of a ${nominalName}`, value: actualWidthIn.value, unit: "in" },
-        { name: `Actual thickness of a ${nominalName}`, value: actualThicknessIn.value, unit: "in" },
+        { name: `Actual width of a ${nominalName}`, ...actualWidthIn, unit: "in" },
+        { name: `Actual thickness of a ${nominalName}`, ...actualThicknessIn, unit: "in" },
         {
           name: `Longest ${nominalName} sold`,
           value: Math.max(...soldLengthsIn.value),
           unit: "in",
+          source: { kind: soldLengthsIn.basis, note: soldLengthsIn.note },
         },
       ];
     }),

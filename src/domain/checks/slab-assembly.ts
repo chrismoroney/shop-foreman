@@ -1,6 +1,6 @@
 import { roundLengthIn } from "../length";
 import type { CheckResult, Design, StructuralConstants, Tool } from "../schema";
-import { cannotVerify, compare, type Description, type NamedNumber } from "./shared";
+import { cannotVerify, compare, constantInput, type Description, type NamedNumber } from "./shared";
 
 export interface SlabAssemblyInput {
   design: Pick<Design, "slab" | "parts" | "joints">;
@@ -78,6 +78,7 @@ export function checkSlabAssembly({ design, tools, constants }: SlabAssemblyInpu
       { name: `Thickness of ${part.id}`, value: part.thicknessIn, unit: "in" },
       { name: `Quantity of ${part.id}`, value: part.quantity, unit: "" },
     ]),
+    constantInput("Largest size difference allowed", constants.slabAssemblyToleranceIn, "in"),
   ];
 
   const missing = parts

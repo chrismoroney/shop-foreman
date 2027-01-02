@@ -1,6 +1,6 @@
 import type { CheckResult, Design, Hardware, StructuralConstants } from "../schema";
 import { findHardware, readRodDiameter } from "./hardware";
-import { cannotVerify, compare, type Description } from "./shared";
+import { cannotVerify, compare, constantInput, type Description } from "./shared";
 
 export interface RodFitInput {
   design: Pick<Design, "slab" | "mountingPoints">;
@@ -22,7 +22,14 @@ export function checkRodFit({ design, hardware, constants }: RodFitInput): Check
       constants.rodFitThicknessFraction.note,
     ],
   };
-  const slabInputs = [{ name: "Slab thickness (t)", value: thicknessIn, unit: "in" }];
+  const slabInputs = [
+    { name: "Slab thickness (t)", value: thicknessIn, unit: "in" },
+    constantInput(
+      "Largest rod, as a share of the thickness",
+      constants.rodFitThicknessFraction,
+      "",
+    ),
+  ];
 
   const found = findHardware({ design, hardware });
   const diameter = found.ok ? readRodDiameter(found.values) : found;
@@ -33,7 +40,7 @@ export function checkRodFit({ design, hardware, constants }: RodFitInput): Check
     actual: diameter.values,
     limit: thicknessIn * fraction,
     unit: "in",
-    inputs: [...inputs, { name: "Largest rod, as a share of the thickness", value: fraction, unit: "" }],
+    inputs,
     information: [],
     suggestion: `Use a slab at least ${diameter.values / fraction} in thick, or thinner rods.`,
   });

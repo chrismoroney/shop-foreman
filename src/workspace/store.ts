@@ -17,7 +17,7 @@ import { clearedByEdit, describeReply } from "./fields";
 import { emptySession, nextQuestion, Session, type Run, type RunEnding } from "./session";
 
 /** Change the number if the saved shape changes. Older saves are then ignored. */
-const STORAGE_KEY = "shop-foreman.workspace.1";
+const STORAGE_KEY = "shop-foreman.workspace.2";
 const UNEXPECTED = "Something went wrong on this page.";
 
 const Saved = z.strictObject({
