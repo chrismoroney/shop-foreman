@@ -4,7 +4,7 @@ Turns a plain-English woodworking idea into a build plan, then checks the plan w
 
 **The model proposes and code verifies.** The language model never does structural math, invents a load rating, or decides whether a design passes.
 
-> **Status: milestone 4 of 5 in progress.** The home page has a chat next to an editable brief, and shows each design attempt with its check results, a 3D preview and what changed since another attempt. A design that passes can be approved, and the server then checks it again and writes the final plan. Code picks the questions, verifies what a model extracts, and checks every design. Everything that involves a model is tested only with stand-ins: **the real Claude API has not been tried yet**. Evals do not exist yet.
+> **Status: milestone 5 of 5 in progress.** The home page has a chat next to an editable brief, and shows each design attempt with its check results, a 3D preview and what changed since another attempt. A design that passes can be approved, and the server then checks it again and writes the final plan. Code picks the questions, verifies what a model extracts, and checks every design. Everything that involves a model is tested only with stand-ins: **the real Claude API has not been tried yet**. There is a set of 30 eval requests, and no model has been run on them yet.
 
 The full scope, formulas and sourced values are in the [v1 plan](docs/plan.md).
 
@@ -86,6 +86,10 @@ npm run check
 ```
 
 This runs lint, typecheck and unit tests, the same as CI. None of them call the Claude API.
+
+## Evals
+
+[evals](evals/README.md) has 30 shelf requests with expected outcomes, and defines the metrics for a real model. The tests prove each outcome without calling one. There are no results yet.
 
 ## Limitations
 
